@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input, Select, Textarea } from "@/components/ui/input";
+import { ConfirmDialog, type ConfirmState } from "@/components/ui/confirm-dialog";
 import { formatTime12h } from "@/lib/utils";
 
 export interface EventPostItem {
@@ -64,6 +65,7 @@ export function EventsFeed({
   const [editLocation, setEditLocation] = useState("");
   const [editCategory, setEditCategory] = useState("Special Event");
   const [savingEdit, setSavingEdit] = useState(false);
+  const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
 
   const [msg, setMsg] = useState<{ type: "ok" | "err"; text: string } | null>(
     null
@@ -157,6 +159,10 @@ export function EventsFeed({
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
+      <ConfirmDialog
+        state={confirmState}
+        onClose={() => setConfirmState(null)}
+      />
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-[#0F172A]">
           Special Events & Announcements
@@ -344,7 +350,15 @@ export function EventsFeed({
                       <Button
                         size="sm"
                         variant="ghost"
-                        onClick={() => removePost(ev.id)}
+                        onClick={() =>
+                          setConfirmState({
+                            title: "Remove Event Post?",
+                            description: `Are you sure you want to remove "${ev.title}"?`,
+                            confirmLabel: "Yes, Remove Post",
+                            variant: "danger",
+                            onConfirm: () => removePost(ev.id),
+                          })
+                        }
                         className="text-rose-600 hover:bg-rose-50 hover:text-rose-700"
                         title="Remove event post"
                       >

@@ -9,6 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input, Select } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { DataTable, type Column } from "@/components/ui/data-table";
+import { ConfirmDialog, type ConfirmState } from "@/components/ui/confirm-dialog";
 import { formatCurrency, formatTime12h, getDayName } from "@/lib/utils";
 import type { Classroom } from "@/lib/types";
 
@@ -78,6 +79,7 @@ export function ClassesManager({
   const [editEnd, setEditEnd] = useState("10:30");
   const [editHallId, setEditHallId] = useState("");
   const [savingEdit, setSavingEdit] = useState(false);
+  const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
 
   const [msg, setMsg] = useState<{ type: "ok" | "err"; text: string } | null>(
     null
@@ -310,7 +312,15 @@ export function ClassesManager({
           <Button
             size="sm"
             variant="ghost"
-            onClick={() => removeClass(r.id, r.title)}
+            onClick={() =>
+              setConfirmState({
+                title: "Remove Class?",
+                description: `Are you sure you want to permanently remove "${r.title}"?`,
+                confirmLabel: "Yes, Remove Class",
+                variant: "danger",
+                onConfirm: () => removeClass(r.id, r.title),
+              })
+            }
             className="text-rose-600 hover:bg-rose-50 hover:text-rose-700"
             title="Remove class"
           >
@@ -323,6 +333,10 @@ export function ClassesManager({
 
   return (
     <div className="space-y-6">
+      <ConfirmDialog
+        state={confirmState}
+        onClose={() => setConfirmState(null)}
+      />
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-[#0F172A]">
           Classes & Student Enrollment
@@ -642,7 +656,14 @@ export function ClassesManager({
                     size="sm"
                     variant="ghost"
                     onClick={() =>
-                      removeStudentEnrollment(s.enrollmentId, s.studentName)
+                      setConfirmState({
+                        title: "Remove Student?",
+                        description: `Are you sure you want to remove ${s.studentName} from "${s.classTitle}"?`,
+                        confirmLabel: "Yes, Remove Student",
+                        variant: "danger",
+                        onConfirm: () =>
+                          removeStudentEnrollment(s.enrollmentId, s.studentName),
+                      })
                     }
                     className="text-rose-600 hover:bg-rose-50 hover:text-rose-700"
                     title="Remove student from class"

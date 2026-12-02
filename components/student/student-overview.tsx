@@ -8,18 +8,21 @@ import {
   BookOpen,
   Building2,
   Calendar,
+  Clock,
   CreditCard,
   MapPin,
   Plus,
   QrCode,
   Search,
   Trash2,
+  User,
 } from "lucide-react";
 import { createClient } from "@/utils/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input, Select } from "@/components/ui/input";
+import { ConfirmDialog, type ConfirmState } from "@/components/ui/confirm-dialog";
 import { formatCurrency, formatTime12h, getDayName } from "@/lib/utils";
 
 interface AvailableClass {
@@ -95,9 +98,12 @@ export function StudentOverview({
   const [enrollingId, setEnrollingId] = useState<string | null>(null);
   const [removingId, setRemovingId] = useState<string | null>(null);
   const [removedIds, setRemovedIds] = useState<Set<string>>(new Set());
-  const [discoverTab, setDiscoverTab] = useState<"classes" | "institutes">("classes");
+  const [discoverTab, setDiscoverTab] = useState<"classes" | "institutes">(
+    "classes"
+  );
   const [searchQuery, setSearchQuery] = useState("");
   const [instituteFilter, setInstituteFilter] = useState<string>("all");
+  const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
   const [msg, setMsg] = useState<{ type: "ok" | "err"; text: string } | null>(
     null
   );
@@ -132,7 +138,7 @@ export function StudentOverview({
     );
   }, [institutes, searchQuery]);
 
-  async function unenrollFromClass(enrollmentId: string, title: string) {
+  async function executeUnenroll(enrollmentId: string, title: string) {
     setRemovingId(enrollmentId);
     setMsg(null);
     const res = await fetch("/api/student/unenroll", {
@@ -145,13 +151,16 @@ export function StudentOverview({
       setMsg({ type: "err", text: data.error ?? "Failed to remove class." });
     } else {
       setRemovedIds((prev) => new Set(prev).add(enrollmentId));
-      setMsg({ type: "ok", text: `Removed "${title}" from your enrolled classes.` });
+      setMsg({
+        type: "ok",
+        text: `Removed "${title}" from your enrolled classes.`,
+      });
       router.refresh();
     }
     setRemovingId(null);
   }
 
-  async function enrollInClass(cls: AvailableClass) {
+  async function executeEnroll(cls: AvailableClass) {
     setEnrollingId(cls.id);
     setMsg(null);
     const supabase = createClient();
@@ -168,13 +177,23 @@ export function StudentOverview({
     });
 
     if (error) setMsg({ type: "err", text: error.message });
-    else setMsg({ type: "ok", text: `Enrolled in ${cls.title} at ${cls.institute_name}.` });
+    else
+      setMsg({
+        type: "ok",
+        text: `Enrolled in ${cls.title} at ${cls.institute_name}.`,
+      });
     setEnrollingId(null);
     router.refresh();
   }
 
   return (
     <div className="space-y-6">
+      <ConfirmDialog
+        state={confirmState}
+        onClose={() => setConfirmState(null)}
+        loading={Boolean(enrollingId || removingId)}
+      />
+
       {/* Header & Quick Actions */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
@@ -290,64 +309,85 @@ export function StudentOverview({
       )}
 
       <div className="grid gap-6 lg:grid-cols-12">
-        <div className="space-y-6 lg:col-span-7">
-          {/* Enrolled Classes */}
+        <div className="space-y-6 lg:col-span-8">
+          {/* Enrolled Classes — Clean 2-Column Card Grid */}
           <Card>
             <CardHeader>
               <CardTitle>
                 My Enrolled Classes ({visibleEnrolledClasses.length})
               </CardTitle>
               <CardDescription>
-                Manage your active enrollments or remove a class from your
-                profile
+                Active classes you attend across institutes
               </CardDescription>
             </CardHeader>
-            <CardContent className="divide-y divide-[#E2E8F0]">
+            <CardContent>
               {visibleEnrolledClasses.length === 0 ? (
                 <p className="py-6 text-center text-xs text-[#475569]">
                   You are not enrolled in any classes yet. Search below to join
                   an institute or class.
                 </p>
               ) : (
-                visibleEnrolledClasses.map((ec) => (
-                  <div
-                    key={ec.enrollmentId}
-                    className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
-                  >
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <p className="text-sm font-semibold text-[#0F172A]">
-                          {ec.title}
-                        </p>
-                        <Badge variant="indigo">{ec.instituteName}</Badge>
-                      </div>
-                      <p className="mt-0.5 text-xs text-[#475569]">
-                        {ec.subject} • Teacher: {ec.teacherName} •{" "}
-                        {getDayName(ec.dayOfWeek)}{" "}
-                        <span className="font-mono-num">
-                          {formatTime12h(ec.startTime)}
-                        </span>
-                      </p>
-                    </div>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() =>
-                        unenrollFromClass(ec.enrollmentId, ec.title)
-                      }
-                      disabled={removingId === ec.enrollmentId}
-                      className="text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {visibleEnrolledClasses.map((ec) => (
+                    <div
+                      key={ec.enrollmentId}
+                      className="flex flex-col justify-between rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4"
                     >
-                      <Trash2 className="h-3.5 w-3.5" />
-                      {removingId === ec.enrollmentId ? "..." : "Remove"}
-                    </Button>
-                  </div>
-                ))
+                      <div>
+                        <div className="flex items-start justify-between gap-2">
+                          <h3 className="text-sm font-bold text-[#0F172A]">
+                            {ec.title}
+                          </h3>
+                          <Badge variant="indigo">{ec.subject}</Badge>
+                        </div>
+                        <div className="mt-2.5 space-y-1 text-xs text-[#475569]">
+                          <p className="flex items-center gap-1.5 font-medium text-[#4F46E5]">
+                            <User className="h-3.5 w-3.5 shrink-0" />
+                            Teacher: {ec.teacherName}
+                          </p>
+                          <p className="flex items-center gap-1.5">
+                            <Building2 className="h-3.5 w-3.5 shrink-0" />
+                            {ec.instituteName}
+                          </p>
+                          <p className="flex items-center gap-1.5 font-mono-num">
+                            <Clock className="h-3.5 w-3.5 shrink-0" />
+                            {getDayName(ec.dayOfWeek)}{" "}
+                            {formatTime12h(ec.startTime)}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="mt-4 flex justify-end border-t border-[#E2E8F0] pt-3">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          disabled={removingId === ec.enrollmentId}
+                          onClick={() =>
+                            setConfirmState({
+                              title: "Remove Class Enrollment?",
+                              description: `Are you sure you want to remove "${ec.title}" (${ec.instituteName}) from your profile?`,
+                              confirmLabel: "Yes, Remove Class",
+                              variant: "danger",
+                              onConfirm: () =>
+                                executeUnenroll(ec.enrollmentId, ec.title),
+                            })
+                          }
+                          className="text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          {removingId === ec.enrollmentId
+                            ? "Removing..."
+                            : "Remove"}
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
               )}
             </CardContent>
           </Card>
 
-          {/* Search & Find Institutes / Classes */}
+          {/* Search & Find Institutes / Classes — Clean 2-Column Card Grid */}
           <Card>
             <CardHeader>
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -415,50 +455,68 @@ export function StudentOverview({
               </div>
 
               {discoverTab === "classes" ? (
-                <div className="divide-y divide-[#E2E8F0]">
-                  {filteredClasses.length === 0 ? (
-                    <p className="py-6 text-center text-xs text-[#475569]">
-                      No matching classes found. Try clearing your search filter.
-                    </p>
-                  ) : (
-                    filteredClasses.map((cls) => (
+                filteredClasses.length === 0 ? (
+                  <p className="py-8 text-center text-xs text-[#475569]">
+                    No matching classes found. Try clearing your search filter.
+                  </p>
+                ) : (
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {filteredClasses.map((cls) => (
                       <div
                         key={cls.id}
-                        className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
+                        className="flex flex-col justify-between rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4"
                       >
                         <div>
-                          <div className="flex items-center gap-2">
-                            <p className="text-sm font-semibold text-[#0F172A]">
+                          <div className="flex items-start justify-between gap-2">
+                            <h3 className="text-sm font-bold text-[#0F172A]">
                               {cls.title}
-                            </p>
-                            <Badge variant="neutral">{cls.institute_name}</Badge>
+                            </h3>
+                            <Badge variant="neutral">{cls.subject}</Badge>
                           </div>
-                          <p className="mt-0.5 text-xs text-[#475569]">
-                            {cls.subject} • Teacher: {cls.teacher_name} •{" "}
-                            {getDayName(cls.day_of_week)}{" "}
-                            <span className="font-mono-num">
+                          <div className="mt-2.5 space-y-1 text-xs text-[#475569]">
+                            <p className="flex items-center gap-1.5 font-medium text-[#4F46E5]">
+                              <User className="h-3.5 w-3.5 shrink-0" />
+                              Teacher: {cls.teacher_name}
+                            </p>
+                            <p className="flex items-center gap-1.5">
+                              <Building2 className="h-3.5 w-3.5 shrink-0" />
+                              {cls.institute_name}
+                            </p>
+                            <p className="flex items-center gap-1.5 font-mono-num">
+                              <Clock className="h-3.5 w-3.5 shrink-0" />
+                              {getDayName(cls.day_of_week)}{" "}
                               {formatTime12h(cls.start_time)}
-                            </span>
-                          </p>
+                            </p>
+                          </div>
                         </div>
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono-num text-xs font-medium text-[#0F172A]">
-                            {formatCurrency(cls.monthly_fee)}
+
+                        <div className="mt-4 flex items-center justify-between border-t border-[#E2E8F0] pt-3">
+                          <span className="font-mono-num text-xs font-bold text-[#0F172A]">
+                            {formatCurrency(cls.monthly_fee)}/mo
                           </span>
                           <Button
                             size="sm"
-                            variant="outline"
-                            onClick={() => enrollInClass(cls)}
                             disabled={enrollingId === cls.id}
+                            onClick={() =>
+                              setConfirmState({
+                                title: "Confirm Class Enrollment",
+                                description: `Join "${cls.title}" (${cls.subject}) with Teacher ${cls.teacher_name} at ${cls.institute_name} for ${formatCurrency(
+                                  cls.monthly_fee
+                                )}/month?`,
+                                confirmLabel: "Confirm & Enroll",
+                                variant: "primary",
+                                onConfirm: () => executeEnroll(cls),
+                              })
+                            }
                           >
                             <Plus className="h-3.5 w-3.5" />
-                            {enrollingId === cls.id ? "..." : "Enroll"}
+                            {enrollingId === cls.id ? "Enrolling..." : "Enroll"}
                           </Button>
                         </div>
                       </div>
-                    ))
-                  )}
-                </div>
+                    ))}
+                  </div>
+                )
               ) : (
                 <div className="grid gap-3 sm:grid-cols-2">
                   {filteredInstitutes.length === 0 ? (
@@ -469,7 +527,7 @@ export function StudentOverview({
                     filteredInstitutes.map((inst) => (
                       <div
                         key={inst.id}
-                        className="flex flex-col justify-between rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3.5"
+                        className="flex flex-col justify-between rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4"
                       >
                         <div>
                           <div className="flex items-center justify-between gap-2">
@@ -487,7 +545,7 @@ export function StudentOverview({
                             </p>
                           )}
                         </div>
-                        <div className="mt-3 flex items-center justify-between gap-2">
+                        <div className="mt-3 flex items-center justify-between gap-2 border-t border-[#E2E8F0] pt-3">
                           <Button
                             size="sm"
                             variant="outline"
@@ -515,7 +573,7 @@ export function StudentOverview({
         </div>
 
         {/* Right: Notices */}
-        <Card className="lg:col-span-5 h-fit">
+        <Card className="lg:col-span-4 h-fit">
           <CardHeader>
             <CardTitle>Class & Institute Notices</CardTitle>
             <CardDescription>Updates from your teachers</CardDescription>

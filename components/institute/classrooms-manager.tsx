@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { ConfirmDialog, type ConfirmState } from "@/components/ui/confirm-dialog";
 import { formatTime12h, getDayName } from "@/lib/utils";
 import type { Classroom, HallBooking } from "@/lib/types";
 
@@ -45,6 +46,7 @@ export function ClassroomsManager({
   const [editCapacity, setEditCapacity] = useState("");
   const [editFacilities, setEditFacilities] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
 
   async function handleAddClassroom(e: React.FormEvent) {
     e.preventDefault();
@@ -120,6 +122,11 @@ export function ClassroomsManager({
 
   return (
     <div className="space-y-6">
+      <ConfirmDialog
+        state={confirmState}
+        onClose={() => setConfirmState(null)}
+        loading={Boolean(busyId)}
+      />
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-[#0F172A]">
           Classrooms & Hall Occupancy
@@ -264,7 +271,15 @@ export function ClassroomsManager({
                             </button>
                             <button
                               type="button"
-                              onClick={() => removeClassroom(hall.id)}
+                              onClick={() =>
+                                setConfirmState({
+                                  title: "Remove Classroom?",
+                                  description: `Are you sure you want to remove "${hall.name_or_number}"?`,
+                                  confirmLabel: "Yes, Remove Hall",
+                                  variant: "danger",
+                                  onConfirm: () => removeClassroom(hall.id),
+                                })
+                              }
                               disabled={busyId === hall.id}
                               className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
                               title="Remove classroom"

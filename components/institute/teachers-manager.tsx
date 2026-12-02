@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { ConfirmDialog, type ConfirmState } from "@/components/ui/confirm-dialog";
 import { formatTime12h, getDayName } from "@/lib/utils";
 
 interface AffiliationRow {
@@ -53,6 +54,7 @@ export function TeachersManager({
   const router = useRouter();
   const [inviteEmail, setInviteEmail] = useState("");
   const [loading, setLoading] = useState(false);
+  const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
   const [msg, setMsg] = useState<{ type: "ok" | "err"; text: string } | null>(
     null
   );
@@ -102,6 +104,10 @@ export function TeachersManager({
 
   return (
     <div className="space-y-6">
+      <ConfirmDialog
+        state={confirmState}
+        onClose={() => setConfirmState(null)}
+      />
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-[#0F172A]">
           Teachers, Timetables & Special Notes
@@ -182,7 +188,15 @@ export function TeachersManager({
                       <Button
                         size="sm"
                         variant="ghost"
-                        onClick={() => removeTeacher(t.id, t.full_name)}
+                        onClick={() =>
+                          setConfirmState({
+                            title: "Remove Teacher?",
+                            description: `Are you sure you want to remove ${t.full_name} from your institute?`,
+                            confirmLabel: "Yes, Remove Teacher",
+                            variant: "danger",
+                            onConfirm: () => removeTeacher(t.id, t.full_name),
+                          })
+                        }
                         title="Remove teacher from institute"
                         className="text-rose-600 hover:bg-rose-50 hover:text-rose-700"
                       >

@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Select } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { ConfirmDialog, type ConfirmState } from "@/components/ui/confirm-dialog";
 import { formatCurrency, formatTime12h, getDayName } from "@/lib/utils";
 
 interface StudentStatusRow {
@@ -58,6 +59,7 @@ export function TeacherClassesManager({
     activeClass?.classroomId ?? ""
   );
   const [saving, setSaving] = useState(false);
+  const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
 
   function selectClass(id: string) {
@@ -135,6 +137,10 @@ export function TeacherClassesManager({
 
   return (
     <div className="space-y-6">
+      <ConfirmDialog
+        state={confirmState}
+        onClose={() => setConfirmState(null)}
+      />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-[#0F172A]">
@@ -258,7 +264,15 @@ export function TeacherClassesManager({
                 size="sm"
                 variant="danger"
                 className="w-full"
-                onClick={() => removeClass(activeClass.id)}
+                onClick={() =>
+                  setConfirmState({
+                    title: "Remove Class?",
+                    description: `Are you sure you want to permanently remove "${activeClass.title}"?`,
+                    confirmLabel: "Yes, Remove Class",
+                    variant: "danger",
+                    onConfirm: () => removeClass(activeClass.id),
+                  })
+                }
               >
                 <Trash2 className="h-3.5 w-3.5" />
                 Remove Class

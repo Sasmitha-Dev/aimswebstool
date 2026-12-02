@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { ConfirmDialog, type ConfirmState } from "@/components/ui/confirm-dialog";
 import { formatCurrency, formatTime12h, getDayName } from "@/lib/utils";
 
 interface AffiliatedInstitute {
@@ -47,6 +48,7 @@ export function TeacherWorkspace({
   const [selectedInstitute, setSelectedInstitute] = useState<string>("all");
   const [joinInstituteId, setJoinInstituteId] = useState<string>("");
   const [joining, setJoining] = useState(false);
+  const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
   const [now, setNow] = useState<Date>(() => new Date());
 
   useEffect(() => {
@@ -75,19 +77,28 @@ export function TeacherWorkspace({
   const totalStudents = filteredClasses.reduce((s, c) => s + c.enrolled_count, 0);
   const totalCollected = filteredClasses.reduce((s, c) => s + c.collected_amount, 0);
 
-  async function requestAffiliation(e: React.FormEvent) {
+  function requestAffiliation(e: React.FormEvent) {
     e.preventDefault();
     if (!joinInstituteId) return;
-    setJoining(true);
-    const supabase = createClient();
-    await supabase.from("institute_teachers").insert({
-      institute_id: joinInstituteId,
-      teacher_id: teacherId,
-      status: "pending",
+    const inst = allInstitutes.find((i) => i.id === joinInstituteId);
+    setConfirmState({
+      title: "Confirm Join Institute",
+      description: `Send an affiliation request to join "${inst?.name ?? "this institute"}"?`,
+      confirmLabel: "Send Join Request",
+      variant: "primary",
+      onConfirm: async () => {
+        setJoining(true);
+        const supabase = createClient();
+        await supabase.from("institute_teachers").insert({
+          institute_id: joinInstituteId,
+          teacher_id: teacherId,
+          status: "pending",
+        });
+        setJoinInstituteId("");
+        setJoining(false);
+        router.refresh();
+      },
     });
-    setJoinInstituteId("");
-    setJoining(false);
-    router.refresh();
   }
 
   async function leaveInstitute(instituteId: string) {
@@ -102,6 +113,11 @@ export function TeacherWorkspace({
 
   return (
     <div className="space-y-6">
+      <ConfirmDialog
+        state={confirmState}
+        onClose={() => setConfirmState(null)}
+        loading={joining}
+      />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-[#0F172A]">
@@ -296,7 +312,15 @@ export function TeacherWorkspace({
                       </Badge>
                       <button
                         type="button"
-                        onClick={() => leaveInstitute(a.id)}
+                        onClick={() =>
+                          setConfirmState({
+                            title: "Remove Institute Affiliation?",
+                            description: `Are you sure you want to remove "${a.name}" from your teacher profile?`,
+                            confirmLabel: "Yes, Remove",
+                            variant: "danger",
+                            onConfirm: () => leaveInstitute(a.id),
+                          })
+                        }
                         className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
                         title="Remove institute from profile"
                       >

@@ -33,7 +33,7 @@ import { Badge } from "@/components/ui/badge";
 import { CommandPalette, type CommandItem } from "@/components/ui/command-palette";
 import { NotificationBell } from "@/components/layout/notification-bell";
 import { AimsChatter } from "@/components/shared/aims-chatter";
-import { ThemeToggle } from "@/components/theme-provider";
+import { ThemeToggle, useTheme } from "@/components/theme-provider";
 import { cn } from "@/lib/utils";
 import type { UserRole } from "@/lib/types";
 
@@ -107,6 +107,7 @@ export function DashboardShell({
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
+  const { theme, toggleTheme } = useTheme();
 
   const navItems = navByRole[role] ?? [];
   const commandItems: CommandItem[] = [
@@ -261,7 +262,19 @@ export function DashboardShell({
                 );
               })}
             </nav>
-            <div className="border-t border-[#E2E8F0] p-3">
+            <div className="border-t border-[#E2E8F0] p-3 space-y-2">
+              <div className="flex items-center justify-between rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2">
+                <span className="text-xs font-medium text-[#0F172A]">
+                  {theme === "dark" ? "Dark Theme" : "Light Theme"}
+                </span>
+                <button
+                  type="button"
+                  onClick={toggleTheme}
+                  className="rounded-md border border-[#E2E8F0] bg-white px-2.5 py-1 text-xs font-medium text-[#0F172A] cursor-pointer"
+                >
+                  Switch to {theme === "dark" ? "Light" : "Dark"}
+                </button>
+              </div>
               <button
                 type="button"
                 onClick={handleSignOut}
