@@ -68,7 +68,8 @@ export async function POST(req: Request) {
           phone: cleanPhone,
           subject: cleanSubject,
           guardian_contact: cleanGuardian,
-          ...(cleanAvatar !== undefined ? { avatar_url: cleanAvatar } : {}),
+          // Never store large base64 data URLs inside JWT user_metadata cookies
+          avatar_url: null,
         },
       };
 
@@ -99,7 +100,7 @@ export async function POST(req: Request) {
           phone: cleanPhone,
           subject: cleanSubject,
           guardian_contact: cleanGuardian,
-          ...(cleanAvatar !== undefined ? { avatar_url: cleanAvatar } : {}),
+          avatar_url: null,
         },
       };
       if (cleanEmail !== (user.email ?? "").toLowerCase()) {
