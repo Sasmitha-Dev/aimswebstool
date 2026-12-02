@@ -40,6 +40,7 @@ export default async function DashboardProfilePage() {
       role={role}
       fullName={profile?.full_name ?? user.user_metadata?.full_name ?? "User"}
       email={profile?.email ?? user.email ?? ""}
+      avatarUrl={profile?.avatar_url ?? user.user_metadata?.avatar_url ?? null}
     >
       <ProfileSettings
         role={role}
@@ -48,6 +49,7 @@ export default async function DashboardProfilePage() {
         initialPhone={profile?.phone ?? ""}
         initialSubject={profile?.subject ?? ""}
         initialGuardianContact={guardianContact}
+        initialAvatarUrl={profile?.avatar_url ?? user.user_metadata?.avatar_url ?? null}
       />
     </DashboardShell>
   );

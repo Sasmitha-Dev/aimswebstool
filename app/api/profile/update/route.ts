@@ -9,6 +9,7 @@ const profileSchema = z.object({
   phone: z.string().optional().nullable(),
   subject: z.string().optional().nullable(),
   guardianContact: z.string().optional().nullable(),
+  avatarUrl: z.string().optional().nullable(),
   newPassword: z.string().optional(),
 });
 
@@ -47,6 +48,8 @@ export async function POST(req: Request) {
     const cleanPhone = parsed.data.phone?.trim() || null;
     const cleanSubject = parsed.data.subject?.trim() || null;
     const cleanGuardian = parsed.data.guardianContact?.trim() || null;
+    const cleanAvatar =
+      parsed.data.avatarUrl !== undefined ? parsed.data.avatarUrl : undefined;
 
     // 1. Update auth.users (email, password, user_metadata)
     let usedAdmin = false;
@@ -65,6 +68,7 @@ export async function POST(req: Request) {
           phone: cleanPhone,
           subject: cleanSubject,
           guardian_contact: cleanGuardian,
+          ...(cleanAvatar !== undefined ? { avatar_url: cleanAvatar } : {}),
         },
       };
 
@@ -122,6 +126,7 @@ export async function POST(req: Request) {
         email: cleanEmail,
         phone: cleanPhone,
         subject: cleanSubject,
+        ...(cleanAvatar !== undefined ? { avatar_url: cleanAvatar } : {}),
       })
       .eq("id", user.id);
 

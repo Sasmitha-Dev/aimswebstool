@@ -14,6 +14,7 @@ export default async function TeacherLayout({
       role="teacher"
       fullName={profile.full_name}
       email={profile.email}
+      avatarUrl={profile.avatar_url}
     >
       {children}
     </DashboardShell>

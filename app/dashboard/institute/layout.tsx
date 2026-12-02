@@ -14,6 +14,7 @@ export default async function InstituteLayout({
       role="institute_admin"
       fullName={profile.full_name}
       email={profile.email}
+      avatarUrl={profile.avatar_url}
     >
       {children}
     </DashboardShell>

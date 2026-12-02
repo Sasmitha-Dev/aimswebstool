@@ -95,6 +95,7 @@ interface DashboardShellProps {
   role: UserRole;
   fullName: string;
   email: string;
+  avatarUrl?: string | null;
   children: React.ReactNode;
 }
 
@@ -102,6 +103,7 @@ export function DashboardShell({
   role,
   fullName,
   email,
+  avatarUrl,
   children,
 }: DashboardShellProps) {
   const pathname = usePathname();
@@ -193,18 +195,56 @@ export function DashboardShell({
         </nav>
 
         <div className="border-t border-[#E2E8F0] p-3">
-          {!collapsed && (
-            <div className="mb-2 rounded-lg bg-[#F8FAFC] p-2.5 border border-[#E2E8F0]">
-              <div className="flex items-center justify-between gap-2">
-                <p className="truncate text-xs font-semibold text-[#0F172A]">
-                  {fullName}
-                </p>
-                <Badge variant={roleLabels[role].variant}>
-                  {roleLabels[role].label}
-                </Badge>
+          {collapsed ? (
+            <Link
+              href="/dashboard/profile"
+              title={`${fullName} (${email})`}
+              className="mb-2 mx-auto flex h-9 w-9 items-center justify-center overflow-hidden rounded-full border border-[#E2E8F0] bg-indigo-50 text-xs font-bold text-[#4F46E5]"
+            >
+              {avatarUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={avatarUrl}
+                  alt={fullName}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                fullName.slice(0, 2).toUpperCase()
+              )}
+            </Link>
+          ) : (
+            <Link
+              href="/dashboard/profile"
+              className="mb-2 block rounded-lg bg-[#F8FAFC] p-2.5 border border-[#E2E8F0] hover:border-[#4F46E5]"
+            >
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[#E2E8F0] bg-indigo-50 text-[11px] font-bold text-[#4F46E5]">
+                  {avatarUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={avatarUrl}
+                      alt={fullName}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    fullName.slice(0, 2).toUpperCase()
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-1.5">
+                    <p className="truncate text-xs font-semibold text-[#0F172A]">
+                      {fullName}
+                    </p>
+                    <Badge variant={roleLabels[role].variant}>
+                      {roleLabels[role].label}
+                    </Badge>
+                  </div>
+                  <p className="mt-0.5 truncate text-[11px] text-[#475569]">
+                    {email}
+                  </p>
+                </div>
               </div>
-              <p className="mt-0.5 truncate text-[11px] text-[#475569]">{email}</p>
-            </div>
+            </Link>
           )}
           <button
             type="button"
@@ -265,6 +305,39 @@ export function DashboardShell({
               })}
             </nav>
             <div className="border-t border-[#E2E8F0] p-3 space-y-2">
+              <Link
+                href="/dashboard/profile"
+                onClick={() => setMobileOpen(false)}
+                className="block rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-2.5"
+              >
+                <div className="flex items-center gap-2.5">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[#E2E8F0] bg-indigo-50 text-[11px] font-bold text-[#4F46E5]">
+                    {avatarUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={avatarUrl}
+                        alt={fullName}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      fullName.slice(0, 2).toUpperCase()
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-1.5">
+                      <p className="truncate text-xs font-semibold text-[#0F172A]">
+                        {fullName}
+                      </p>
+                      <Badge variant={roleLabels[role].variant}>
+                        {roleLabels[role].label}
+                      </Badge>
+                    </div>
+                    <p className="mt-0.5 truncate text-[11px] text-[#475569]">
+                      {email}
+                    </p>
+                  </div>
+                </div>
+              </Link>
               <div className="flex items-center justify-between rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2">
                 <span className="text-xs font-medium text-[#0F172A]">
                   {theme === "dark" ? "Dark Theme" : "Light Theme"}
