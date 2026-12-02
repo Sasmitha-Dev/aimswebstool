@@ -11,8 +11,10 @@ CREATE EXTENSION IF NOT EXISTS "btree_gist";
 
 -- 2. CUSTOM TYPES / ENUMS
 DO $$ BEGIN
-  CREATE TYPE user_role AS ENUM ('institute_admin', 'teacher', 'student');
+  CREATE TYPE user_role AS ENUM ('institute_admin', 'teacher', 'student', 'golden_admin');
 EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+ALTER TYPE public.user_role ADD VALUE IF NOT EXISTS 'golden_admin';
 
 DO $$ BEGIN
   CREATE TYPE teacher_affiliation_status AS ENUM ('active', 'pending');

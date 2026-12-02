@@ -15,6 +15,12 @@ interface ChatMessage {
 }
 
 const suggestionsByRole: Record<UserRole, string[]> = {
+  golden_admin: [
+    "Find institutes",
+    "Find teacher",
+    "Search student",
+    "What classes are live now?",
+  ],
   institute_admin: [
     "What classes are live now?",
     "Find teacher",

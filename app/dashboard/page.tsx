@@ -19,6 +19,7 @@ export default async function DashboardIndexPage() {
 
   const role = profile?.role ?? user.user_metadata?.role;
 
+  if (role === "golden_admin") redirect("/dashboard/golden");
   if (role === "institute_admin") redirect("/dashboard/institute");
   if (role === "teacher") redirect("/dashboard/teacher");
   redirect("/dashboard/student");

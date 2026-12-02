@@ -48,7 +48,8 @@ export async function updateSession(request: NextRequest) {
   if (isAuthRoute && user) {
     const role = user.user_metadata?.role as string | undefined;
     const url = request.nextUrl.clone();
-    if (role === "institute_admin") url.pathname = "/dashboard/institute";
+    if (role === "golden_admin") url.pathname = "/dashboard/golden";
+    else if (role === "institute_admin") url.pathname = "/dashboard/institute";
     else if (role === "teacher") url.pathname = "/dashboard/teacher";
     else if (role === "student") url.pathname = "/dashboard/student";
     else url.pathname = "/dashboard";

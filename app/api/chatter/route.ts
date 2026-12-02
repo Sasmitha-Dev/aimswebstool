@@ -57,6 +57,7 @@ export async function POST(req: Request) {
       .single();
 
     const role = (profile?.role ?? user.user_metadata?.role ?? "student") as
+      | "golden_admin"
       | "institute_admin"
       | "teacher"
       | "student";
@@ -72,7 +73,10 @@ export async function POST(req: Request) {
     let instituteId: string | null = null;
     let allowedClassIds: string[] = [];
 
-    if (role === "institute_admin") {
+    if (role === "golden_admin") {
+      const { data: cls } = await db.from("classes").select("id");
+      allowedClassIds = (cls ?? []).map((c) => c.id);
+    } else if (role === "institute_admin") {
       const { data: inst } = await db
         .from("institutes")
         .select("id, name")
@@ -215,7 +219,7 @@ export async function POST(req: Request) {
       });
     }
 
-    if (wantsProgress && (role === "institute_admin" || role === "teacher")) {
+    if (wantsProgress && (role === "institute_admin" || role === "teacher" || role === "golden_admin")) {
       if (allowedClassIds.length === 0) {
         return NextResponse.json({
           reply: "You don't have any active classes yet to inspect student progress.",
@@ -334,10 +338,10 @@ export async function POST(req: Request) {
       });
     }
 
-    // 2. SEARCH STUDENTS INTENT (Admin / Teacher)
+    // 2. SEARCH STUDENTS INTENT (Admin / Teacher / Golden)
     if (
       (q.includes("student") || q.includes("aims-")) &&
-      (role === "institute_admin" || role === "teacher")
+      (role === "institute_admin" || role === "teacher" || role === "golden_admin")
     ) {
       const { data: enrollments } =
         allowedClassIds.length > 0
@@ -566,7 +570,10 @@ export async function POST(req: Request) {
         )} • ${formatCurrency(Number(c.monthly_fee))}`;
       });
 
-      if (role === "institute_admin") {
+      if (role === "golden_admin") {
+      const { data: cls } = await db.from("classes").select("id");
+      allowedClassIds = (cls ?? []).map((c) => c.id);
+    } else if (role === "institute_admin") {
         links.push({ label: "Open Live Locator", href: "/dashboard/institute/live" });
       } else if (role === "student") {
         links.push({ label: "Find & Enroll Classes", href: "/dashboard/student" });

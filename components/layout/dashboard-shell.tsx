@@ -11,6 +11,7 @@ import {
   ClipboardCheck,
   Command,
   CreditCard,
+  Crown,
   FileBarChart,
   GraduationCap,
   LayoutDashboard,
@@ -23,6 +24,7 @@ import {
   ScanLine,
   School,
   UserCheck,
+  UserCog,
   Users,
   X,
 } from "lucide-react";
@@ -42,6 +44,10 @@ interface NavLinkItem {
 }
 
 const navByRole: Record<UserRole, NavLinkItem[]> = {
+  golden_admin: [
+    { label: "Golden Portal", href: "/dashboard/golden", icon: Crown },
+    { label: "Profile & Settings", href: "/dashboard/profile", icon: UserCog },
+  ],
   institute_admin: [
     { label: "Overview", href: "/dashboard/institute", icon: LayoutDashboard },
     { label: "Live & Timetable", href: "/dashboard/institute/live", icon: Radio },
@@ -52,6 +58,7 @@ const navByRole: Record<UserRole, NavLinkItem[]> = {
     { label: "Teachers & Notices", href: "/dashboard/institute/teachers", icon: Users },
     { label: "Special Events", href: "/dashboard/institute/events", icon: Megaphone },
     { label: "Monthly Reports", href: "/dashboard/institute/reports", icon: FileBarChart },
+    { label: "Profile & Settings", href: "/dashboard/profile", icon: UserCog },
   ],
   teacher: [
     { label: "Workspace", href: "/dashboard/teacher", icon: LayoutDashboard },
@@ -62,6 +69,7 @@ const navByRole: Record<UserRole, NavLinkItem[]> = {
     { label: "Exams & Results", href: "/dashboard/teacher/exams", icon: ClipboardCheck },
     { label: "Notices & Notes", href: "/dashboard/teacher/notices", icon: MessageSquare },
     { label: "Events", href: "/dashboard/teacher/events", icon: Megaphone },
+    { label: "Profile & Settings", href: "/dashboard/profile", icon: UserCog },
   ],
   student: [
     { label: "Overview", href: "/dashboard/student", icon: LayoutDashboard },
@@ -70,10 +78,12 @@ const navByRole: Record<UserRole, NavLinkItem[]> = {
     { label: "Events", href: "/dashboard/student/events", icon: Megaphone },
     { label: "Fees & Receipts", href: "/dashboard/student/fees", icon: CreditCard },
     { label: "Results & Attendance", href: "/dashboard/student/results", icon: ClipboardCheck },
+    { label: "Profile & Settings", href: "/dashboard/profile", icon: UserCog },
   ],
 };
 
-const roleLabels: Record<UserRole, { label: string; variant: "indigo" | "emerald" | "sky" }> = {
+const roleLabels: Record<UserRole, { label: string; variant: "indigo" | "emerald" | "sky" | "amber" }> = {
+  golden_admin: { label: "Golden Portal", variant: "amber" },
   institute_admin: { label: "Institute Admin", variant: "indigo" },
   teacher: { label: "Teacher", variant: "emerald" },
   student: { label: "Student", variant: "sky" },
@@ -155,7 +165,10 @@ export function DashboardShell({
             const Icon = item.icon;
             const active =
               pathname === item.href ||
-              (item.href !== `/dashboard/${role === "institute_admin" ? "institute" : role}` &&
+              (item.href !== "/dashboard/institute" &&
+                item.href !== "/dashboard/teacher" &&
+                item.href !== "/dashboard/student" &&
+                item.href !== "/dashboard/golden" &&
                 pathname.startsWith(item.href));
             return (
               <Link
