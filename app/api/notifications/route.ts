@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/utils/supabase/server";
+import { createAdminClient } from "@/utils/supabase/admin";
 
 export async function GET() {
   try {
@@ -60,22 +61,36 @@ export async function GET() {
         }
       }
     } else if (role === "teacher") {
-      const { data: myClasses } = await supabase
-        .from("classes")
-        .select("id")
-        .eq("teacher_id", user.id);
-      const myClassIds = (myClasses ?? []).map((c) => c.id);
+      let db = supabase;
+      try {
+        db = createAdminClient();
+      } catch {
+        // Fallback to authenticated user client
+      }
 
-      const { data: notices } = await supabase
+      const [{ data: myClasses }, { data: myInsts }] = await Promise.all([
+        db.from("classes").select("id").eq("teacher_id", user.id),
+        db
+          .from("institute_teachers")
+          .select("institute_id")
+          .eq("teacher_id", user.id)
+          .eq("status", "active"),
+      ]);
+      const myClassIds = (myClasses ?? []).map((c) => c.id);
+      const myInstIds = (myInsts ?? []).map((i) => i.institute_id);
+
+      const { data: notices } = await db
         .from("notices")
-        .select("id, sender_id, class_id, title, content, target_audience, created_at, institutes(name)")
+        .select("id, sender_id, institute_id, class_id, title, content, target_audience, created_at, institutes(name)")
         .order("created_at", { ascending: false })
-        .limit(20);
+        .limit(30);
 
       for (const n of notices ?? []) {
         const isMine = n.sender_id === user.id;
-        const isMyClassUpdate = n.class_id && myClassIds.includes(n.class_id);
-        if (!isMine && !isMyClassUpdate && n.target_audience !== "all") continue;
+        const isMyClassUpdate = Boolean(n.class_id && myClassIds.includes(n.class_id));
+        const isAffiliatedAll =
+          n.target_audience === "all" && myInstIds.includes(n.institute_id);
+        if (!isMine && !isMyClassUpdate && !isAffiliatedAll) continue;
 
         const inst =
           (n.institutes as { name?: string } | null)?.name ?? "Institute";

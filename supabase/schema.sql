@@ -624,6 +624,7 @@ CREATE POLICY "Teachers can send and view notices in affiliated institutes" ON p
   FOR ALL USING (
     sender_id = auth.uid()
     OR (target_audience = 'all' AND public.is_institute_teacher(institute_id))
+    OR (class_id IS NOT NULL AND public.is_class_teacher(class_id))
   )
   WITH CHECK (
     sender_id = auth.uid() AND public.is_institute_teacher(institute_id)
