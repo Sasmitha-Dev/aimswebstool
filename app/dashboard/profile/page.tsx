@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/utils/supabase/server";
 import { DashboardShell } from "@/components/layout/dashboard-shell";
 import { ProfileSettings } from "@/components/shared/profile-settings";
+import { isGoldenEmail } from "@/lib/golden";
 import type { UserRole } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -20,9 +21,9 @@ export default async function DashboardProfilePage() {
     .eq("id", user.id)
     .single();
 
-  const role = (profile?.role ??
-    user.user_metadata?.role ??
-    "student") as UserRole;
+  const role = (isGoldenEmail(user.email)
+    ? "golden_admin"
+    : profile?.role ?? user.user_metadata?.role ?? "student") as UserRole;
 
   let guardianContact = "";
   if (role === "student") {

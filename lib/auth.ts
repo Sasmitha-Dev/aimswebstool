@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/utils/supabase/server";
+import { isGoldenEmail } from "@/lib/golden";
 import type { Profile, UserRole } from "@/lib/types";
 
 export async function requireRole(
@@ -25,8 +26,9 @@ export async function requireRole(
     .single();
 
   if (!profile) {
-    const fallbackRole =
-      (user.user_metadata?.role as UserRole) ?? allowed[0];
+    const fallbackRole = isGoldenEmail(user.email)
+      ? "golden_admin"
+      : (user.user_metadata?.role as UserRole) ?? allowed[0];
     const fallbackProfile: Profile = {
       id: user.id,
       role: fallbackRole,
@@ -45,9 +47,13 @@ export async function requireRole(
     return { userId: user.id, profile: fallbackProfile };
   }
 
-  if (!allowed.includes(profile.role as UserRole)) {
+  const effectiveRole: UserRole = isGoldenEmail(user.email)
+    ? "golden_admin"
+    : (profile.role as UserRole);
+
+  if (!allowed.includes(effectiveRole)) {
     redirect("/dashboard");
   }
 
-  return { userId: user.id, profile: profile as Profile };
+  return { userId: user.id, profile: { ...(profile as Profile), role: effectiveRole } };
 }

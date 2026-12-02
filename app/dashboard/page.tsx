@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/utils/supabase/server";
+import { isGoldenEmail } from "@/lib/golden";
 
 export default async function DashboardIndexPage() {
   const supabase = await createClient();
@@ -9,6 +10,10 @@ export default async function DashboardIndexPage() {
 
   if (!user) {
     redirect("/login");
+  }
+
+  if (isGoldenEmail(user.email)) {
+    redirect("/dashboard/golden");
   }
 
   const { data: profile } = await supabase

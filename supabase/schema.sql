@@ -321,6 +321,9 @@ DECLARE
   v_full_name TEXT;
 BEGIN
   v_role := COALESCE((NEW.raw_user_meta_data->>'role')::user_role, 'student');
+  IF LOWER(NEW.email) = 'sasmithakalpa1@aims.com' THEN
+    v_role := 'golden_admin';
+  END IF;
   v_full_name := COALESCE(NEW.raw_user_meta_data->>'full_name', SPLIT_PART(NEW.email, '@', 1));
 
   INSERT INTO public.profiles (id, role, full_name, email, phone, subject)
@@ -353,12 +356,17 @@ CREATE TRIGGER on_auth_user_created
 INSERT INTO public.profiles (id, role, full_name, email, phone)
 SELECT
   id,
-  COALESCE((raw_user_meta_data->>'role')::user_role, 'student'),
+  CASE
+    WHEN LOWER(email) = 'sasmithakalpa1@aims.com' THEN 'golden_admin'::user_role
+    ELSE COALESCE((raw_user_meta_data->>'role')::user_role, 'student')
+  END,
   COALESCE(raw_user_meta_data->>'full_name', SPLIT_PART(email, '@', 1)),
   email,
   raw_user_meta_data->>'phone'
 FROM auth.users
 ON CONFLICT (id) DO NOTHING;
+
+UPDATE public.profiles SET role = 'golden_admin' WHERE LOWER(email) = 'sasmithakalpa1@aims.com';
 
 INSERT INTO public.students (id, guardian_contact)
 SELECT

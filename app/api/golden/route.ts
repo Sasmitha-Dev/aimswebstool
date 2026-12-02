@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/utils/supabase/server";
 import { createAdminClient } from "@/utils/supabase/admin";
+import { isGoldenEmail } from "@/lib/golden";
 import { slugify } from "@/lib/utils";
 
 async function requireGoldenAdmin() {
@@ -16,7 +17,9 @@ async function requireGoldenAdmin() {
     .eq("id", user.id)
     .single();
 
-  const role = profile?.role ?? user.user_metadata?.role;
+  const role = isGoldenEmail(user.email)
+    ? "golden_admin"
+    : profile?.role ?? user.user_metadata?.role;
   if (role !== "golden_admin") {
     return { error: "Forbidden: Golden Portal access only", status: 403 as const };
   }

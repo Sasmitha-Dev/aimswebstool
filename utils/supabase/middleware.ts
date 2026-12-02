@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { isGoldenEmail } from "@/lib/golden";
 
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({
@@ -46,7 +47,9 @@ export async function updateSession(request: NextRequest) {
   }
 
   if (isAuthRoute && user) {
-    const role = user.user_metadata?.role as string | undefined;
+    const role = isGoldenEmail(user.email)
+      ? "golden_admin"
+      : (user.user_metadata?.role as string | undefined);
     const url = request.nextUrl.clone();
     if (role === "golden_admin") url.pathname = "/dashboard/golden";
     else if (role === "institute_admin") url.pathname = "/dashboard/institute";

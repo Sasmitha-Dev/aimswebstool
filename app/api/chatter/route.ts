@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/utils/supabase/server";
 import { createAdminClient } from "@/utils/supabase/admin";
+import { isGoldenEmail } from "@/lib/golden";
 import {
   formatCurrency,
   formatTime12h,
@@ -56,7 +57,9 @@ export async function POST(req: Request) {
       .eq("id", user.id)
       .single();
 
-    const role = (profile?.role ?? user.user_metadata?.role ?? "student") as
+    const role = (isGoldenEmail(user.email)
+      ? "golden_admin"
+      : profile?.role ?? user.user_metadata?.role ?? "student") as
       | "golden_admin"
       | "institute_admin"
       | "teacher"
