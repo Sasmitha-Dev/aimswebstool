@@ -3,6 +3,8 @@ import { createClient } from "@/utils/supabase/server";
 import { InstituteOnboarding } from "@/components/institute/institute-onboarding";
 import { TeachersManager } from "@/components/institute/teachers-manager";
 
+export const dynamic = "force-dynamic";
+
 export default async function InstituteTeachersPage() {
   const { userId } = await requireRole("institute_admin");
   const supabase = await createClient();
@@ -15,7 +17,7 @@ export default async function InstituteTeachersPage() {
 
   if (!institute) return <InstituteOnboarding adminId={userId} />;
 
-  const [{ data: affiliations }, { data: classes }, { data: notes }] =
+  const [affRes, { data: classes }, { data: notes }] =
     await Promise.all([
       supabase
         .from("institute_teachers")
@@ -36,6 +38,19 @@ export default async function InstituteTeachersPage() {
         .eq("target_audience", "institute")
         .order("created_at", { ascending: false }),
     ]);
+
+  let affiliations = affRes.data;
+  if (affRes.error) {
+    const fallback = await supabase
+      .from("institute_teachers")
+      .select("id, teacher_id, status, profiles(full_name, email, phone)")
+      .eq("institute_id", institute.id)
+      .order("joined_at", { ascending: false });
+    affiliations = (fallback.data ?? []).map((row) => ({
+      ...row,
+      profiles: row.profiles ? { ...row.profiles, subject: null } : null,
+    }));
+  }
 
   const mappedAffiliations = (affiliations ?? []).map((a) => {
     const p = a.profiles as {
