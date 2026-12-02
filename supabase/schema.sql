@@ -269,6 +269,33 @@ CREATE TRIGGER trg_check_hall_booking_classes
   BEFORE INSERT OR UPDATE ON public.hall_bookings
   FOR EACH ROW EXECUTE FUNCTION public.check_hall_booking_against_classes();
 
+-- Prevent two active classes from occupying the same classroom on the same day & overlapping time
+CREATE OR REPLACE FUNCTION public.check_class_hall_overlap()
+RETURNS TRIGGER AS $$
+BEGIN
+  IF NEW.is_active = TRUE AND NEW.classroom_id IS NOT NULL THEN
+    IF EXISTS (
+      SELECT 1
+      FROM public.classes c
+      WHERE c.id <> NEW.id
+        AND c.institute_id = NEW.institute_id
+        AND c.classroom_id = NEW.classroom_id
+        AND c.is_active = TRUE
+        AND c.day_of_week = NEW.day_of_week
+        AND (NEW.start_time, NEW.end_time) OVERLAPS (c.start_time, c.end_time)
+    ) THEN
+      RAISE EXCEPTION 'This hall already has a scheduled class at that day and time. Please change the day, time, or hall.';
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_check_class_hall_overlap ON public.classes;
+CREATE TRIGGER trg_check_class_hall_overlap
+  BEFORE INSERT OR UPDATE ON public.classes
+  FOR EACH ROW EXECUTE FUNCTION public.check_class_hall_overlap();
+
 -- Auto-create profile (and student row if role = 'student') on auth.users signup
 CREATE OR REPLACE FUNCTION public.handle_new_user()
 RETURNS TRIGGER AS $$

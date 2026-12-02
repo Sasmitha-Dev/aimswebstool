@@ -76,6 +76,35 @@ export async function POST(req: Request) {
         ? parsed.data.classroomId
         : existing.classroom_id;
 
+    // Prevent two classes in the same institute & hall from overlapping on the same day & time
+    if (nextClassroomId) {
+      const { data: sameHallClasses } = await db
+        .from("classes")
+        .select("id, title, start_time, end_time")
+        .eq("institute_id", existing.institute_id)
+        .eq("classroom_id", nextClassroomId)
+        .eq("day_of_week", parsed.data.dayOfWeek)
+        .eq("is_active", true)
+        .neq("id", existing.id);
+
+      const conflict = (sameHallClasses ?? []).find(
+        (c) => nextStart < c.end_time && nextEnd > c.start_time
+      );
+
+      if (conflict) {
+        return NextResponse.json(
+          {
+            error: `Hall conflict: "${conflict.title}" is already scheduled in this hall on ${getDayName(
+              parsed.data.dayOfWeek
+            )} (${formatTime12h(conflict.start_time)} – ${formatTime12h(
+              conflict.end_time
+            )}). Please change the day, time, or hall.`,
+          },
+          { status: 409 }
+        );
+      }
+    }
+
     const { error: updateErr } = await db
       .from("classes")
       .update({

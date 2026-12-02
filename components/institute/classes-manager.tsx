@@ -93,6 +93,35 @@ export function ClassesManager({
       });
       return;
     }
+
+    const startNorm = `${startTime}:00`;
+    const endNorm = `${endTime}:00`;
+    if (endNorm <= startNorm) {
+      setMsg({ type: "err", text: "End time must be after start time." });
+      return;
+    }
+
+    if (classroomId) {
+      const conflict = classes.find(
+        (c) =>
+          c.classroom_id === classroomId &&
+          c.day_of_week === Number(dayOfWeek) &&
+          startNorm < c.end_time &&
+          endNorm > c.start_time
+      );
+      if (conflict) {
+        setMsg({
+          type: "err",
+          text: `Hall conflict: "${conflict.title}" (${conflict.teacher_name}) is already scheduled in this hall on ${getDayName(
+            Number(dayOfWeek)
+          )} (${formatTime12h(conflict.start_time)} – ${formatTime12h(
+            conflict.end_time
+          )}). Please change the day, time, or hall.`,
+        });
+        return;
+      }
+    }
+
     setCreating(true);
     const supabase = createClient();
 
@@ -104,8 +133,8 @@ export function ClassesManager({
       subject: subject.trim(),
       monthly_fee: Number(monthlyFee),
       day_of_week: Number(dayOfWeek),
-      start_time: `${startTime}:00`,
-      end_time: `${endTime}:00`,
+      start_time: startNorm,
+      end_time: endNorm,
       is_active: true,
     });
 
