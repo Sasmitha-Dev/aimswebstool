@@ -4,7 +4,6 @@ import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { z } from "zod";
-import { School } from "lucide-react";
 import { createClient } from "@/utils/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/input";
@@ -287,9 +286,12 @@ export default function RegisterPage() {
     <div className="min-h-screen flex flex-col justify-center bg-[#F8FAFC] px-4 py-12">
       <div className="mx-auto w-full max-w-md">
         <Link href="/" className="mb-6 flex items-center justify-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#4F46E5] text-white">
-            <School className="h-5 w-5" />
-          </div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/aimslogo.jpeg"
+            alt="AIMS Logo"
+            className="h-9 w-9 shrink-0 rounded-lg object-cover border border-[#E2E8F0]"
+          />
           <span className="text-lg font-bold tracking-tight text-[#0F172A]">
             AIMS
           </span>

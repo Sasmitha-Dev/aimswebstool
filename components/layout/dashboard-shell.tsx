@@ -23,7 +23,6 @@ import {
   QrCode,
   Radio,
   ScanLine,
-  School,
   UserCheck,
   UserCog,
   Users,
@@ -142,9 +141,12 @@ export function DashboardShell({
       >
         <div className="flex h-14 items-center justify-between border-b border-[#E2E8F0] px-4">
           <Link href="/" className="flex items-center gap-2.5 overflow-hidden">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#4F46E5] text-white">
-              <School className="h-4 w-4" />
-            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/aimslogo.jpeg"
+              alt="AIMS Logo"
+              className="h-8 w-8 shrink-0 rounded-lg object-cover border border-[#E2E8F0]"
+            />
             {!collapsed && (
               <span className="text-sm font-bold tracking-tight text-[#0F172A]">
                 AIMS
@@ -269,9 +271,12 @@ export function DashboardShell({
           >
             <div className="flex h-14 items-center justify-between border-b border-[#E2E8F0] px-4">
               <div className="flex items-center gap-2">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#4F46E5] text-white">
-                  <School className="h-4 w-4" />
-                </div>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/aimslogo.jpeg"
+                  alt="AIMS Logo"
+                  className="h-8 w-8 shrink-0 rounded-lg object-cover border border-[#E2E8F0]"
+                />
                 <span className="text-sm font-bold text-[#0F172A]">AIMS</span>
               </div>
               <button

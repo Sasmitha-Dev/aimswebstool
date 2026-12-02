@@ -50,6 +50,11 @@ export const metadata: Metadata = {
     index: true,
     follow: true,
   },
+  icons: {
+    icon: "/aimslogo.jpeg",
+    shortcut: "/aimslogo.jpeg",
+    apple: "/aimslogo.jpeg",
+  },
 };
 
 export default function RootLayout({

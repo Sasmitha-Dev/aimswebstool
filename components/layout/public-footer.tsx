@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { School } from "lucide-react";
 
 export function PublicFooter() {
   return (
@@ -8,9 +7,12 @@ export function PublicFooter() {
         <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
           <div>
             <div className="flex items-center gap-2">
-              <div className="flex h-7 w-7 items-center justify-center rounded-md bg-[#4F46E5] text-white">
-                <School className="h-4 w-4" />
-              </div>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/aimslogo.jpeg"
+                alt="AIMS Logo"
+                className="h-7 w-7 shrink-0 rounded-md object-cover border border-[#E2E8F0]"
+              />
               <span className="text-sm font-bold text-[#0F172A]">AIMS</span>
             </div>
             <p className="mt-3 text-xs leading-relaxed text-[#475569]">

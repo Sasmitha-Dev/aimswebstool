@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { School } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-provider";
 
 export function PublicNavbar() {
@@ -7,9 +6,12 @@ export function PublicNavbar() {
     <header className="sticky top-0 z-40 border-b border-[#E2E8F0] bg-white/95 backdrop-blur-sm">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
         <Link href="/" className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#4F46E5] text-white">
-            <School className="h-4 w-4" />
-          </div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/aimslogo.jpeg"
+            alt="AIMS Logo"
+            className="h-8 w-8 shrink-0 rounded-lg object-cover border border-[#E2E8F0]"
+          />
           <span className="text-base font-bold tracking-tight text-[#0F172A]">
             AIMS
           </span>
