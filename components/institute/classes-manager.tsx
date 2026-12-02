@@ -37,6 +37,7 @@ interface EnrolledStudentRow {
   studentEmail: string;
   qrToken: string;
   classTitle: string;
+  teacherName: string;
   isFreeCard: boolean;
 }
 
@@ -168,7 +169,9 @@ export function ClassesManager({
       render: (r) => (
         <div>
           <p className="font-medium text-[#0F172A]">{r.title}</p>
-          <p className="text-xs text-[#475569]">{r.subject}</p>
+          <p className="text-xs text-[#475569]">
+            {r.subject} • Teacher: {r.teacher_name}
+          </p>
         </div>
       ),
     },
@@ -455,7 +458,8 @@ export function ClassesManager({
                     </span>
                   </p>
                   <p className="text-xs text-[#475569]">
-                    {s.studentEmail} • Class: {s.classTitle}
+                    {s.studentEmail} • Class: {s.classTitle} • Teacher:{" "}
+                    {s.teacherName}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">

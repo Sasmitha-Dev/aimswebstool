@@ -47,9 +47,12 @@ CREATE TABLE IF NOT EXISTS public.profiles (
   full_name TEXT NOT NULL,
   email TEXT NOT NULL,
   phone TEXT,
+  subject TEXT,
   avatar_url TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS subject TEXT;
 
 -- Institutes (Owned by an institute_admin)
 CREATE TABLE IF NOT EXISTS public.institutes (
@@ -276,13 +279,14 @@ BEGIN
   v_role := COALESCE((NEW.raw_user_meta_data->>'role')::user_role, 'student');
   v_full_name := COALESCE(NEW.raw_user_meta_data->>'full_name', SPLIT_PART(NEW.email, '@', 1));
 
-  INSERT INTO public.profiles (id, role, full_name, email, phone)
+  INSERT INTO public.profiles (id, role, full_name, email, phone, subject)
   VALUES (
     NEW.id,
     v_role,
     v_full_name,
     NEW.email,
-    NEW.raw_user_meta_data->>'phone'
+    NEW.raw_user_meta_data->>'phone',
+    NEW.raw_user_meta_data->>'subject'
   )
   ON CONFLICT (id) DO NOTHING;
 

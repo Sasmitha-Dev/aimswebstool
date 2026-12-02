@@ -19,7 +19,7 @@ export default async function InstituteTeachersPage() {
     await Promise.all([
       supabase
         .from("institute_teachers")
-        .select("id, teacher_id, status, profiles(full_name, email, phone)")
+        .select("id, teacher_id, status, profiles(full_name, email, phone, subject)")
         .eq("institute_id", institute.id)
         .order("joined_at", { ascending: false }),
       supabase
@@ -42,6 +42,7 @@ export default async function InstituteTeachersPage() {
       full_name?: string;
       email?: string;
       phone?: string | null;
+      subject?: string | null;
     } | null;
     return {
       id: a.id,
@@ -50,6 +51,7 @@ export default async function InstituteTeachersPage() {
       full_name: p?.full_name ?? "Teacher",
       email: p?.email ?? "",
       phone: p?.phone ?? null,
+      subject: p?.subject ?? null,
     };
   });
 

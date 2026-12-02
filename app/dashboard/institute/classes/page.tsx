@@ -30,7 +30,7 @@ export default async function InstituteClassesPage() {
       .order("day_of_week", { ascending: true }),
     supabase
       .from("enrollments")
-      .select("id, class_id, student_id, is_free_card, classes(title), students(qr_code_token, profiles(full_name, email))")
+      .select("id, class_id, student_id, is_free_card, classes(title, profiles(full_name)), students(qr_code_token, profiles(full_name, email))")
       .eq("institute_id", institute.id)
       .eq("status", "active"),
     supabase
@@ -68,12 +68,17 @@ export default async function InstituteClassesPage() {
       qr_code_token?: string;
       profiles?: { full_name?: string; email?: string } | null;
     } | null;
+    const cls = e.classes as {
+      title?: string;
+      profiles?: { full_name?: string } | null;
+    } | null;
     return {
       enrollmentId: e.id,
       studentName: stu?.profiles?.full_name ?? "Student",
       studentEmail: stu?.profiles?.email ?? "",
       qrToken: stu?.qr_code_token ?? "",
-      classTitle: (e.classes as { title?: string } | null)?.title ?? "Class",
+      classTitle: cls?.title ?? "Class",
+      teacherName: cls?.profiles?.full_name ?? "Teacher",
       isFreeCard: e.is_free_card,
     };
   });

@@ -295,9 +295,14 @@ export function ClassroomsManager({
                           {hallClasses.map((c) => (
                             <li
                               key={c.id}
-                              className="flex items-center justify-between text-[#0F172A]"
+                              className="flex items-start justify-between gap-2 text-[#0F172A]"
                             >
-                              <span className="truncate pr-2">{c.title}</span>
+                              <div className="min-w-0">
+                                <p className="truncate font-medium">{c.title}</p>
+                                <p className="truncate text-[11px] text-[#475569]">
+                                  Teacher: {c.teacher_name}
+                                </p>
+                              </div>
                               <span className="font-mono-num shrink-0 text-[11px] text-[#475569]">
                                 {getDayName(c.day_of_week).slice(0, 3)}{" "}
                                 {formatTime12h(c.start_time)}

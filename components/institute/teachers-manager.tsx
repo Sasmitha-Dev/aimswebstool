@@ -17,6 +17,7 @@ interface AffiliationRow {
   full_name: string;
   email: string;
   phone: string | null;
+  subject: string | null;
 }
 
 interface TeacherClassSlot {
@@ -161,7 +162,10 @@ export function TeachersManager({
                       <p className="text-sm font-medium text-[#0F172A]">
                         {t.full_name}
                       </p>
-                      <p className="text-xs text-[#475569]">{t.email}</p>
+                      <p className="text-xs text-[#475569]">
+                        {t.email}
+                        {t.subject ? ` • Subject: ${t.subject}` : ""}
+                      </p>
                     </div>
                     <div className="flex items-center gap-2">
                       {t.status === "pending" ? (

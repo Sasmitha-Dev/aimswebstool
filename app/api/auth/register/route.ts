@@ -7,6 +7,7 @@ const registerSchema = z.object({
   email: z.string().email(),
   phone: z.string().optional(),
   role: z.enum(["institute_admin", "teacher", "student"]),
+  subject: z.string().optional(),
   guardianContact: z.string().optional(),
   password: z.string().min(6),
 });
@@ -39,6 +40,7 @@ export async function POST(req: Request) {
         full_name: parsed.data.fullName,
         role: parsed.data.role,
         phone: parsed.data.phone ?? null,
+        subject: parsed.data.subject ?? null,
         guardian_contact: parsed.data.guardianContact ?? null,
       },
     });

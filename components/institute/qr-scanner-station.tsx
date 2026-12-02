@@ -577,6 +577,9 @@ export function QrScannerStation({
                             ({en.subject})
                           </span>
                         </p>
+                        <p className="text-xs font-medium text-[#4F46E5]">
+                          Teacher: {en.teacherName}
+                        </p>
                         <p className="text-xs text-[#475569]">
                           {getDayName(en.dayOfWeek)} •{" "}
                           <span className="font-mono-num">

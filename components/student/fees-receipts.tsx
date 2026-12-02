@@ -10,6 +10,7 @@ import { formatBillingMonth, formatCurrency } from "@/lib/utils";
 interface CurrentFeeItem {
   classId: string;
   classTitle: string;
+  teacherName: string;
   instituteName: string;
   monthlyFee: number;
   status: "paid" | "unpaid" | "free_card";
@@ -24,6 +25,7 @@ interface ReceiptItem {
   receipt_number: string;
   paid_at: string | null;
   class_title: string;
+  teacher_name: string;
   institute_name: string;
 }
 
@@ -81,7 +83,7 @@ export function FeesReceipts({
                         {item.classTitle}
                       </p>
                       <p className="text-xs text-[#475569]">
-                        {item.instituteName} •{" "}
+                        Teacher: {item.teacherName} • {item.instituteName} •{" "}
                         <span className="font-mono-num">
                           {formatCurrency(item.monthlyFee)}
                         </span>
@@ -129,7 +131,8 @@ export function FeesReceipts({
                         {r.class_title}
                       </p>
                       <p className="font-mono-num text-xs text-[#475569]">
-                        {r.receipt_number} • {r.billing_month}
+                        Teacher: {r.teacher_name} • {r.receipt_number} •{" "}
+                        {r.billing_month}
                       </p>
                     </div>
                     <div className="text-right">
@@ -193,6 +196,12 @@ export function FeesReceipts({
                   <span className="text-[#475569]">Class</span>
                   <span className="font-medium text-[#0F172A]">
                     {selectedReceipt.class_title}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-[#475569]">Teacher</span>
+                  <span className="font-medium text-[#0F172A]">
+                    {selectedReceipt.teacher_name}
                   </span>
                 </div>
                 <div className="flex justify-between">

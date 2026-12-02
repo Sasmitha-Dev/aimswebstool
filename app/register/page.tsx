@@ -10,14 +10,23 @@ import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/input";
 import type { UserRole } from "@/lib/types";
 
-const registerSchema = z.object({
-  fullName: z.string().min(2, "Full name is required"),
-  email: z.string().email("Enter a valid email address"),
-  phone: z.string().optional(),
-  role: z.enum(["institute_admin", "teacher", "student"]),
-  guardianContact: z.string().optional(),
-  password: z.string().min(6, "Password must be at least 6 characters"),
-});
+const registerSchema = z
+  .object({
+    fullName: z.string().min(2, "Full name is required"),
+    email: z.string().email("Enter a valid email address"),
+    phone: z.string().optional(),
+    role: z.enum(["institute_admin", "teacher", "student"]),
+    subject: z.string().optional(),
+    guardianContact: z.string().optional(),
+    password: z.string().min(6, "Password must be at least 6 characters"),
+  })
+  .refine(
+    (data) => data.role !== "teacher" || (data.subject && data.subject.trim().length >= 2),
+    {
+      message: "Please enter the subject you are going to teach",
+      path: ["subject"],
+    }
+  );
 
 function RegisterForm() {
   const router = useRouter();
@@ -35,6 +44,7 @@ function RegisterForm() {
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [role, setRole] = useState<UserRole>(validInitialRole);
+  const [subject, setSubject] = useState("");
   const [guardianContact, setGuardianContact] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -63,6 +73,7 @@ function RegisterForm() {
       email,
       phone: phone || undefined,
       role,
+      subject: subject || undefined,
       guardianContact: guardianContact || undefined,
       password,
     });
@@ -114,6 +125,7 @@ function RegisterForm() {
           full_name: parsed.data.fullName,
           role: parsed.data.role,
           phone: parsed.data.phone ?? null,
+          subject: parsed.data.subject ?? null,
           guardian_contact: parsed.data.guardianContact ?? null,
         },
       },
@@ -214,6 +226,20 @@ function RegisterForm() {
             />
           </div>
         </div>
+
+        {role === "teacher" && (
+          <div>
+            <label className="mb-1.5 block text-xs font-medium text-[#0F172A]">
+              Subject you teach
+            </label>
+            <Input
+              value={subject}
+              onChange={(e) => setSubject(e.target.value)}
+              placeholder="e.g. Accounting, Physics, Combined Mathematics"
+              required
+            />
+          </div>
+        )}
 
         {role === "student" && (
           <div>

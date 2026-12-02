@@ -11,12 +11,12 @@ export default async function StudentResultsPage() {
   const [{ data: results }, { data: attendance }] = await Promise.all([
     supabase
       .from("exam_results")
-      .select("id, marks, grade, remarks, exams(title, exam_date, max_marks, classes(title, subject))")
+      .select("id, marks, grade, remarks, exams(title, exam_date, max_marks, classes(title, subject, profiles(full_name)))")
       .eq("student_id", userId)
       .eq("is_published", true),
     supabase
       .from("attendance")
-      .select("id, date, status, check_in_time, classes(title, subject), institutes(name)")
+      .select("id, date, status, check_in_time, classes(title, subject, profiles(full_name)), institutes(name)")
       .eq("student_id", userId)
       .order("date", { ascending: false })
       .limit(25),
@@ -56,7 +56,11 @@ export default async function StudentResultsPage() {
                   title: string;
                   exam_date: string;
                   max_marks: number;
-                  classes?: { title?: string; subject?: string } | null;
+                  classes?: {
+                    title?: string;
+                    subject?: string;
+                    profiles?: { full_name?: string } | null;
+                  } | null;
                 } | null;
 
                 return (
@@ -69,7 +73,9 @@ export default async function StudentResultsPage() {
                         {exam?.title ?? "Exam"}
                       </p>
                       <p className="text-xs text-[#475569]">
-                        {exam?.classes?.title} • {exam?.exam_date}
+                        {exam?.classes?.title} • Teacher:{" "}
+                        {exam?.classes?.profiles?.full_name ?? "Teacher"} •{" "}
+                        {exam?.exam_date}
                       </p>
                       {r.remarks && (
                         <p className="mt-1 text-xs italic text-slate-500">
@@ -105,7 +111,10 @@ export default async function StudentResultsPage() {
               </p>
             ) : (
               attendance.map((a) => {
-                const cls = a.classes as { title?: string } | null;
+                const cls = a.classes as {
+                  title?: string;
+                  profiles?: { full_name?: string } | null;
+                } | null;
                 const inst = a.institutes as { name?: string } | null;
                 return (
                   <div
@@ -117,6 +126,7 @@ export default async function StudentResultsPage() {
                         {cls?.title ?? "Class"}
                       </p>
                       <p className="text-[11px] text-[#475569]">
+                        Teacher: {cls?.profiles?.full_name ?? "Teacher"} •{" "}
                         {inst?.name ?? "Institute"} •{" "}
                         <span className="font-mono-num">{a.date}</span>
                       </p>
