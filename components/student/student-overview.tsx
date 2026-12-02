@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -104,9 +104,38 @@ export function StudentOverview({
   const [searchQuery, setSearchQuery] = useState("");
   const [instituteFilter, setInstituteFilter] = useState<string>("all");
   const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
+  const [kpiSlide, setKpiSlide] = useState(0);
   const [msg, setMsg] = useState<{ type: "ok" | "err"; text: string } | null>(
     null
   );
+
+  useEffect(() => {
+    const id = setInterval(() => {
+      setKpiSlide((prev) => (prev + 1) % 3);
+    }, 3500);
+    return () => clearInterval(id);
+  }, []);
+
+  const kpiCards = [
+    {
+      label: "Enrolled Classes",
+      value: enrolledCount,
+      valueClass: "text-[#0F172A]",
+      icon: BookOpen,
+    },
+    {
+      label: "Institutes Attended",
+      value: instituteCount,
+      valueClass: "text-[#0F172A]",
+      icon: Building2,
+    },
+    {
+      label: "Unpaid Fees This Month",
+      value: unpaidCount,
+      valueClass: "text-rose-700",
+      icon: CreditCard,
+    },
+  ];
 
   const visibleEnrolledClasses = enrolledClasses.filter(
     (ec) => !removedIds.has(ec.enrollmentId)
@@ -232,47 +261,72 @@ export function StudentOverview({
         </div>
       </div>
 
-      {/* KPI Strip */}
-      <div className="grid gap-4 sm:grid-cols-3">
-        <Card>
-          <CardContent className="p-5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-[#475569]">
-                Enrolled Classes
-              </span>
-              <BookOpen className="h-4 w-4 text-slate-400" />
-            </div>
-            <p className="mt-2 font-mono-num text-2xl font-bold text-[#0F172A]">
-              {enrolledCount}
-            </p>
-          </CardContent>
+      {/* Mobile Auto-Sliding KPI Card */}
+      <div className="sm:hidden">
+        <Card className="overflow-hidden">
+          <div
+            className="flex transition-transform duration-500 ease-out"
+            style={{ transform: `translateX(-${kpiSlide * 100}%)` }}
+          >
+            {kpiCards.map((k) => {
+              const Icon = k.icon;
+              return (
+                <div key={k.label} className="w-full shrink-0 p-4">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-medium text-[#475569]">
+                      {k.label}
+                    </span>
+                    <Icon className="h-4 w-4 text-slate-400" />
+                  </div>
+                  <p
+                    className={`mt-1.5 font-mono-num text-2xl font-bold ${k.valueClass}`}
+                  >
+                    {k.value}
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+          <div className="flex items-center justify-center gap-1.5 pb-3">
+            {kpiCards.map((k, idx) => (
+              <button
+                key={k.label}
+                type="button"
+                onClick={() => setKpiSlide(idx)}
+                aria-label={`Show ${k.label}`}
+                className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                  kpiSlide === idx
+                    ? "w-5 bg-[#4F46E5]"
+                    : "w-1.5 bg-slate-300 dark:bg-slate-600"
+                }`}
+              />
+            ))}
+          </div>
         </Card>
-        <Card>
-          <CardContent className="p-5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-[#475569]">
-                Institutes Attended
-              </span>
-              <Building2 className="h-4 w-4 text-slate-400" />
-            </div>
-            <p className="mt-2 font-mono-num text-2xl font-bold text-[#0F172A]">
-              {instituteCount}
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-[#475569]">
-                Unpaid Fees This Month
-              </span>
-              <CreditCard className="h-4 w-4 text-slate-400" />
-            </div>
-            <p className="mt-2 font-mono-num text-2xl font-bold text-rose-700">
-              {unpaidCount}
-            </p>
-          </CardContent>
-        </Card>
+      </div>
+
+      {/* Desktop KPI Strip */}
+      <div className="hidden gap-4 sm:grid sm:grid-cols-3">
+        {kpiCards.map((k) => {
+          const Icon = k.icon;
+          return (
+            <Card key={k.label}>
+              <CardContent className="p-5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-medium text-[#475569]">
+                    {k.label}
+                  </span>
+                  <Icon className="h-4 w-4 text-slate-400" />
+                </div>
+                <p
+                  className={`mt-2 font-mono-num text-2xl font-bold ${k.valueClass}`}
+                >
+                  {k.value}
+                </p>
+              </CardContent>
+            </Card>
+          );
+        })}
       </div>
 
       {msg && (

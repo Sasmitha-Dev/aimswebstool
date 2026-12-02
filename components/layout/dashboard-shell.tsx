@@ -321,7 +321,9 @@ export function DashboardShell({
               Browse Courses
             </Link>
             <NotificationBell />
-            <ThemeToggle />
+            <div className="hidden sm:inline-flex">
+              <ThemeToggle />
+            </div>
             <Badge variant={roleLabels[role].variant}>
               {roleLabels[role].label}
             </Badge>
