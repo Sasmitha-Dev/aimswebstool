@@ -2,7 +2,12 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/utils/supabase/server";
 import { createAdminClient } from "@/utils/supabase/admin";
-import { formatCurrency, formatTime12h, getCurrentBillingMonth, getDayName } from "@/lib/utils";
+import {
+  formatCurrency,
+  formatTime12h,
+  getCurrentBillingMonth,
+  getDayName,
+} from "@/lib/utils";
 
 const reqSchema = z.object({
   message: z.string().min(1).max(500),
@@ -11,6 +16,12 @@ const reqSchema = z.object({
 interface ChatterLink {
   label: string;
   href: string;
+}
+
+function matchesAllTokens(haystack: string, tokens: string[]): boolean {
+  if (tokens.length === 0) return true;
+  const lower = haystack.toLowerCase();
+  return tokens.every((t) => lower.includes(t));
 }
 
 export async function POST(req: Request) {
@@ -87,8 +98,7 @@ export async function POST(req: Request) {
       allowedClassIds = (ens ?? []).map((e) => e.class_id);
     }
 
-    // Extract clean search term by stripping common conversational words
-    const stopWords = [
+    const stopWords = new Set([
       "find",
       "search",
       "show",
@@ -102,6 +112,8 @@ export async function POST(req: Request) {
       "teachers",
       "class",
       "classes",
+      "institute",
+      "institutes",
       "progress",
       "summary",
       "report",
@@ -118,12 +130,19 @@ export async function POST(req: Request) {
       "list",
       "who",
       "teaches",
-    ];
+      "live",
+      "now",
+      "right",
+      "active",
+      "what",
+      "check",
+      "tell",
+    ]);
+
     const searchTokens = q
       .replace(/[^\w\s@.-]/g, " ")
       .split(/\s+/)
-      .filter((w) => w.length > 1 && !stopWords.includes(w));
-    const searchTerm = searchTokens.join(" ");
+      .filter((w) => w.length > 1 && !stopWords.has(w));
 
     const links: ChatterLink[] = [];
 
@@ -149,10 +168,7 @@ export async function POST(req: Request) {
             .select("class_id, status")
             .eq("student_id", user.id)
             .eq("billing_month", billingMonth),
-          db
-            .from("attendance")
-            .select("status")
-            .eq("student_id", user.id),
+          db.from("attendance").select("status").eq("student_id", user.id),
           db
             .from("exam_results")
             .select("marks, grade, is_published, exams(title, max_marks)")
@@ -185,7 +201,9 @@ export async function POST(req: Request) {
 
       return NextResponse.json({
         reply: `**Your Academic Progress Summary (${billingMonth})**\n• Enrolled Classes: ${(enrollments ?? []).length}\n• Attendance Rate: ${attRate}% (${presentAtt}/${totalAtt} check-ins)\n• Fee Status: ${paidCount} Paid, ${freeCount} Free Card, ${unpaidCount} Unpaid\n${
-          examLines ? `\n**Recent Published Results:**\n${examLines}` : "\n• No published exam results yet."
+          examLines
+            ? `\n**Recent Published Results:**\n${examLines}`
+            : "\n• No published exam results yet."
         }`,
         links: [
           { label: "Open Results & Attendance", href: "/dashboard/student/results" },
@@ -226,18 +244,13 @@ export async function POST(req: Request) {
       }
 
       const allStudents = Array.from(uniqueStudents.values());
-      const matched = searchTerm
-        ? allStudents.filter(
-            (s) =>
-              s.name.toLowerCase().includes(searchTerm) ||
-              s.email.toLowerCase().includes(searchTerm) ||
-              s.token.toLowerCase().includes(searchTerm)
-          )
-        : allStudents.slice(0, 1);
+      const matched = allStudents.filter((s) =>
+        matchesAllTokens(`${s.name} ${s.email} ${s.token}`, searchTokens)
+      );
 
       if (matched.length === 0) {
         return NextResponse.json({
-          reply: `No enrolled student found matching "${searchTerm}". Try searching by full name, email, or AIMS ID.`,
+          reply: `No enrolled student found matching "${searchTokens.join(" ") || rawMsg}".`,
           links: [
             {
               label: "Open Students & Progress",
@@ -327,7 +340,9 @@ export async function POST(req: Request) {
         allowedClassIds.length > 0
           ? await db
               .from("enrollments")
-              .select("student_id, classes(title), students(qr_code_token, profiles(full_name, email))")
+              .select(
+                "student_id, classes(title), students(qr_code_token, profiles(full_name, email))"
+              )
               .in("class_id", allowedClassIds)
           : { data: [] };
 
@@ -344,7 +359,7 @@ export async function POST(req: Request) {
           (e.classes as { title?: string } | null)?.title ?? "Class";
         const existing = map.get(e.student_id);
         if (existing) {
-          existing.classes.push(clsTitle);
+          if (!existing.classes.includes(clsTitle)) existing.classes.push(clsTitle);
         } else {
           map.set(e.student_id, {
             id: e.student_id,
@@ -357,16 +372,15 @@ export async function POST(req: Request) {
       }
 
       const list = Array.from(map.values()).filter((s) =>
-        !searchTerm
-          ? true
-          : s.name.toLowerCase().includes(searchTerm) ||
-            s.email.toLowerCase().includes(searchTerm) ||
-            s.token.toLowerCase().includes(searchTerm)
+        matchesAllTokens(
+          `${s.name} ${s.email} ${s.token} ${s.classes.join(" ")}`,
+          searchTokens
+        )
       );
 
       if (list.length === 0) {
         return NextResponse.json({
-          reply: `No students found matching "${searchTerm || rawMsg}".`,
+          reply: `No enrolled students found matching "${searchTokens.join(" ") || rawMsg}".`,
           links: [],
         });
       }
@@ -374,7 +388,9 @@ export async function POST(req: Request) {
       const top = list.slice(0, 5);
       const lines = top.map(
         (s) =>
-          `• **${s.name}** (${s.token}) — ${s.email} • Classes: ${s.classes.join(", ")}`
+          `• **${s.name}** (${s.token}) — ${s.email} • Classes: ${s.classes.join(
+            ", "
+          )}`
       );
       const basePath =
         role === "institute_admin"
@@ -390,31 +406,60 @@ export async function POST(req: Request) {
       });
     }
 
-    // 3. SEARCH TEACHERS INTENT
-    if (q.includes("teacher") || q.includes("sir") || q.includes("madam") || q.includes("teaches")) {
-      let teacherQuery = db
+    // 3. SEARCH INSTITUTES INTENT
+    if (q.includes("institute") || q.includes("academy") || q.includes("center")) {
+      const { data: institutes } = await db
+        .from("institutes")
+        .select("id, name, slug, address, contact_info")
+        .order("name");
+
+      const matched = (institutes ?? []).filter((i) =>
+        matchesAllTokens(`${i.name} ${i.address ?? ""}`, searchTokens)
+      );
+
+      if (matched.length === 0) {
+        return NextResponse.json({
+          reply: `No institutes found matching "${searchTokens.join(" ") || rawMsg}".`,
+          links: [{ label: "Browse Institute Directory", href: "/institutes" }],
+        });
+      }
+
+      const lines = matched.slice(0, 5).map(
+        (i) => `• **${i.name}**${i.address ? ` — ${i.address}` : ""}`
+      );
+      return NextResponse.json({
+        reply: `Found **${matched.length}** institute(s):\n${lines.join("\n")}`,
+        links: [{ label: "Browse Institutes", href: "/institutes" }],
+      });
+    }
+
+    // 4. SEARCH TEACHERS INTENT
+    if (
+      q.includes("teacher") ||
+      q.includes("sir") ||
+      q.includes("madam") ||
+      q.includes("teaches")
+    ) {
+      const { data: teachers } = await db
         .from("profiles")
         .select("id, full_name, email, subject")
         .eq("role", "teacher");
 
-      const { data: teachers } = await teacherQuery;
       const filtered = (teachers ?? []).filter((t) =>
-        !searchTerm
-          ? true
-          : t.full_name.toLowerCase().includes(searchTerm) ||
-            (t.subject?.toLowerCase().includes(searchTerm) ?? false) ||
-            t.email.toLowerCase().includes(searchTerm)
+        matchesAllTokens(
+          `${t.full_name} ${t.subject ?? ""} ${t.email}`,
+          searchTokens
+        )
       );
 
       if (filtered.length === 0) {
         return NextResponse.json({
-          reply: `No teachers found matching "${searchTerm || rawMsg}".`,
+          reply: `No teachers found matching "${searchTokens.join(" ") || rawMsg}".`,
           links: [],
         });
       }
 
-      const top = filtered.slice(0, 5);
-      const lines = top.map(
+      const lines = filtered.slice(0, 5).map(
         (t) =>
           `• **${t.full_name}**${t.subject ? ` (${t.subject})` : ""} — ${t.email}`
       );
@@ -422,13 +467,18 @@ export async function POST(req: Request) {
         reply: `Found **${filtered.length}** teacher(s):\n${lines.join("\n")}`,
         links:
           role === "institute_admin"
-            ? [{ label: "Open Teachers & Timetables", href: "/dashboard/institute/teachers" }]
+            ? [
+                {
+                  label: "Open Teachers & Timetables",
+                  href: "/dashboard/institute/teachers",
+                },
+              ]
             : [{ label: "Browse Courses", href: "/courses" }],
       });
     }
 
-    // 4. FIND CLASSES / LIVE NOW INTENT (Default smart search)
-    const wantsLive = q.includes("live") || q.includes("now") || q.includes("active") || q.includes("today");
+    // 5. FIND CLASSES / LIVE NOW / GENERAL SMART SEARCH
+    const wantsLive = q.includes("live") || q.includes("now") || q.includes("active");
 
     let clsQuery = db
       .from("classes")
@@ -443,9 +493,19 @@ export async function POST(req: Request) {
       clsQuery = clsQuery.eq("teacher_id", user.id);
     }
 
-    const { data: classes } = await clsQuery.order("day_of_week").order("start_time");
+    const { data: classes } = await clsQuery
+      .order("day_of_week")
+      .order("start_time");
 
-    const matchingClasses = (classes ?? []).filter((c) => {
+    const allClasses = classes ?? [];
+    const liveOnly = allClasses.filter(
+      (c) =>
+        c.day_of_week === currentDow &&
+        currentTime >= c.start_time &&
+        currentTime <= c.end_time
+    );
+
+    const matchingClasses = (wantsLive ? liveOnly : allClasses).filter((c) => {
       const instName =
         (c.institutes as { name?: string } | null)?.name ?? "";
       const teacherName =
@@ -453,64 +513,72 @@ export async function POST(req: Request) {
       const hallName =
         (c.classrooms as { name_or_number?: string } | null)?.name_or_number ?? "";
 
-      if (wantsLive && (q.includes("live") || q.includes("now"))) {
+      const haystack = `${c.title} ${c.subject} ${teacherName} ${instName} ${hallName} ${getDayName(
+        c.day_of_week
+      )}`;
+      return matchesAllTokens(haystack, searchTokens);
+    });
+
+    if (wantsLive && liveOnly.length === 0) {
+      const upcoming = allClasses.slice(0, 4).map((c) => {
+        const teacherName =
+          (c.profiles as { full_name?: string } | null)?.full_name ?? "Teacher";
+        return `• **${c.title}** — ${teacherName} (${getDayName(
+          c.day_of_week
+        )} ${formatTime12h(c.start_time)})`;
+      });
+      return NextResponse.json({
+        reply: `No classes are live right now (${getDayName(
+          currentDow
+        )} ${formatTime12h(currentTime)}).${
+          upcoming.length ? `\n\n**Scheduled Classes:**\n${upcoming.join("\n")}` : ""
+        }`,
+        links:
+          role === "institute_admin"
+            ? [{ label: "Open Live Locator", href: "/dashboard/institute/live" }]
+            : [],
+      });
+    }
+
+    if (matchingClasses.length > 0) {
+      const topClasses = matchingClasses.slice(0, 6);
+      const lines = topClasses.map((c) => {
+        const instName =
+          (c.institutes as { name?: string } | null)?.name ?? "Institute";
+        const teacherName =
+          (c.profiles as { full_name?: string } | null)?.full_name ?? "Teacher";
+        const hallName =
+          (c.classrooms as { name_or_number?: string } | null)?.name_or_number ??
+          "Hall TBA";
         const isLive =
           c.day_of_week === currentDow &&
           currentTime >= c.start_time &&
           currentTime <= c.end_time;
-        if (!isLive) return false;
+        return `• **${c.title}** (${c.subject}) ${
+          isLive ? "🟢 LIVE NOW" : ""
+        }\n  Teacher: ${teacherName} • ${instName} (${hallName}) • ${getDayName(
+          c.day_of_week
+        )} ${formatTime12h(c.start_time)}–${formatTime12h(
+          c.end_time
+        )} • ${formatCurrency(Number(c.monthly_fee))}`;
+      });
+
+      if (role === "institute_admin") {
+        links.push({ label: "Open Live Locator", href: "/dashboard/institute/live" });
+      } else if (role === "student") {
+        links.push({ label: "Find & Enroll Classes", href: "/dashboard/student" });
+      } else {
+        links.push({ label: "Open My Timetable", href: "/dashboard/teacher/timetable" });
       }
 
-      if (!searchTerm || wantsLive) return true;
-
-      return (
-        c.title.toLowerCase().includes(searchTerm) ||
-        c.subject.toLowerCase().includes(searchTerm) ||
-        teacherName.toLowerCase().includes(searchTerm) ||
-        instName.toLowerCase().includes(searchTerm) ||
-        hallName.toLowerCase().includes(searchTerm) ||
-        getDayName(c.day_of_week).toLowerCase().includes(searchTerm)
-      );
-    });
-
-    if (matchingClasses.length === 0) {
       return NextResponse.json({
-        reply: `I couldn't find any classes matching "${rawMsg}". Try asking:\n• "Find Physics classes"\n• "What classes are live right now?"\n• "Find teacher Perera"\n• "Progress summary for <student name>"`,
+        reply: `Found **${matchingClasses.length}** class(es):\n${lines.join("\n")}`,
         links,
       });
     }
 
-    const topClasses = matchingClasses.slice(0, 6);
-    const lines = topClasses.map((c) => {
-      const instName =
-        (c.institutes as { name?: string } | null)?.name ?? "Institute";
-      const teacherName =
-        (c.profiles as { full_name?: string } | null)?.full_name ?? "Teacher";
-      const hallName =
-        (c.classrooms as { name_or_number?: string } | null)?.name_or_number ?? "Hall TBA";
-      const isLive =
-        c.day_of_week === currentDow &&
-        currentTime >= c.start_time &&
-        currentTime <= c.end_time;
-      return `• **${c.title}** (${c.subject}) ${
-        isLive ? "🟢 LIVE NOW" : ""
-      }\n  Teacher: ${teacherName} • ${instName} (${hallName}) • ${getDayName(
-        c.day_of_week
-      )} ${formatTime12h(c.start_time)}–${formatTime12h(c.end_time)} • ${formatCurrency(
-        Number(c.monthly_fee)
-      )}`;
-    });
-
-    if (role === "institute_admin") {
-      links.push({ label: "Open Live Locator", href: "/dashboard/institute/live" });
-    } else if (role === "student") {
-      links.push({ label: "Find & Enroll Classes", href: "/dashboard/student" });
-    } else {
-      links.push({ label: "Open My Timetable", href: "/dashboard/teacher/timetable" });
-    }
-
     return NextResponse.json({
-      reply: `Found **${matchingClasses.length}** class(es):\n${lines.join("\n")}`,
+      reply: `I couldn't find results for "${rawMsg}". Try asking:\n• "Find classes"\n• "What classes are live right now?"\n• "Find teacher <name>"\n• "Find student <name or AIMS ID>"\n• "Progress summary for <student>"`,
       links,
     });
   } catch (err) {
