@@ -19,6 +19,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { formatCurrency, formatTime12h, getDayName } from "@/lib/utils";
 
 export interface GoldenInstitute {
   id: string;
@@ -35,7 +36,19 @@ export interface GoldenTeacher {
   email: string;
   phone: string | null;
   subject: string | null;
+  joined_at: string;
   affiliations: { id: string; institute_id: string; institute_name: string; status: string }[];
+  classes: {
+    id: string;
+    title: string;
+    subject: string;
+    institute_name: string;
+    hall_name: string;
+    day_of_week: number;
+    start_time: string;
+    monthly_fee: number;
+    enrolled_count: number;
+  }[];
 }
 
 export interface GoldenStudent {
@@ -45,11 +58,24 @@ export interface GoldenStudent {
   phone: string | null;
   guardian_contact: string | null;
   qr_code_token: string;
+  joined_at: string;
+  attendance_summary: string;
+  total_paid: number;
+  exam_results: {
+    title: string;
+    marks: number;
+    max_marks: number;
+    grade: string;
+    is_published: boolean;
+  }[];
   enrollments: {
     id: string;
     class_id: string;
     class_title: string;
+    teacher_name: string;
     institute_name: string;
+    admission_status: string;
+    fee_status: "paid" | "unpaid" | "free_card";
   }[];
 }
 
@@ -512,9 +538,11 @@ export function GoldenPortal({
                         {t.full_name}
                       </p>
                       {t.subject && <Badge variant="indigo">{t.subject}</Badge>}
+                      <Badge variant="neutral">{t.classes.length} class(es)</Badge>
                     </div>
                     <p className="text-xs text-[#475569]">
-                      {t.email} {t.phone ? `• ${t.phone}` : ""}
+                      {t.email} {t.phone ? `• ${t.phone}` : ""} • Joined{" "}
+                      {new Date(t.joined_at).toLocaleDateString()}
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
@@ -548,6 +576,28 @@ export function GoldenPortal({
                       <Trash2 className="h-3.5 w-3.5" />
                     </Button>
                   </div>
+                </div>
+              )}
+
+              {/* Teacher's Classes */}
+              {t.classes.length > 0 && (
+                <div className="grid gap-2 sm:grid-cols-2 border-t border-[#E2E8F0] pt-3">
+                  {t.classes.map((c) => (
+                    <div
+                      key={c.id}
+                      className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-xs"
+                    >
+                      <p className="font-semibold text-[#0F172A]">
+                        {c.title} ({c.subject})
+                      </p>
+                      <p className="text-[#475569]">
+                        {c.institute_name} • {c.hall_name} •{" "}
+                        {getDayName(c.day_of_week).slice(0, 3)}{" "}
+                        {formatTime12h(c.start_time)} • {c.enrolled_count}{" "}
+                        students • {formatCurrency(c.monthly_fee)}
+                      </p>
+                    </div>
+                  ))}
                 </div>
               )}
 
@@ -697,19 +747,26 @@ export function GoldenPortal({
               ) : (
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <p className="text-base font-bold text-[#0F172A]">
                         {s.full_name}
                       </p>
                       <Badge variant="sky" className="font-mono-num">
                         {s.qr_code_token}
                       </Badge>
+                      <Badge variant="emerald">
+                        Att: {s.attendance_summary}
+                      </Badge>
+                      <Badge variant="amber" className="font-mono-num">
+                        Paid: {formatCurrency(s.total_paid)}
+                      </Badge>
                     </div>
-                    <p className="text-xs text-[#475569]">
+                    <p className="mt-1 text-xs text-[#475569]">
                       {s.email} {s.phone ? `• ${s.phone}` : ""}
                       {s.guardian_contact
                         ? ` • Guardian: ${s.guardian_contact}`
-                        : ""}
+                        : ""}{" "}
+                      • Joined {new Date(s.joined_at).toLocaleDateString()}
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
@@ -757,10 +814,22 @@ export function GoldenPortal({
                     s.enrollments.map((en) => (
                       <span
                         key={en.id}
-                        className="inline-flex items-center gap-1 rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1 text-xs"
+                        className="inline-flex items-center gap-1.5 rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1 text-xs"
                       >
                         <span>
-                          {en.class_title} ({en.institute_name})
+                          <strong>{en.class_title}</strong> ({en.teacher_name} •{" "}
+                          {en.institute_name}) — {en.admission_status} •{" "}
+                          <span
+                            className={
+                              en.fee_status === "paid"
+                                ? "text-emerald-700 font-semibold"
+                                : en.fee_status === "free_card"
+                                ? "text-sky-700 font-semibold"
+                                : "text-rose-700 font-semibold"
+                            }
+                          >
+                            {en.fee_status}
+                          </span>
                         </span>
                         <button
                           type="button"
@@ -819,6 +888,20 @@ export function GoldenPortal({
                   </Button>
                 </div>
               </div>
+
+              {s.exam_results.length > 0 && (
+                <div className="flex flex-wrap gap-2 border-t border-[#E2E8F0] pt-2.5 text-[11px]">
+                  <span className="font-semibold text-[#475569]">Exams:</span>
+                  {s.exam_results.map((ex, idx) => (
+                    <Badge
+                      key={idx}
+                      variant={ex.is_published ? "indigo" : "neutral"}
+                    >
+                      {ex.title}: {ex.marks}/{ex.max_marks} ({ex.grade})
+                    </Badge>
+                  ))}
+                </div>
+              )}
             </div>
           ))}
         </div>

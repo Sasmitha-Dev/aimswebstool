@@ -383,6 +383,14 @@ RETURNS user_role AS $$
   SELECT role FROM public.profiles WHERE id = auth.uid();
 $$ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public;
 
+CREATE OR REPLACE FUNCTION public.is_golden_admin()
+RETURNS BOOLEAN AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.profiles
+    WHERE id = auth.uid() AND role = 'golden_admin'
+  );
+$$ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public;
+
 CREATE OR REPLACE FUNCTION public.is_institute_admin(inst_id UUID)
 RETURNS BOOLEAN AS $$
   SELECT EXISTS (
@@ -704,6 +712,40 @@ DROP POLICY IF EXISTS "Students view and mark read own reminders" ON public.clas
 CREATE POLICY "Students view and mark read own reminders" ON public.class_reminders
   FOR ALL USING (student_id = auth.uid())
   WITH CHECK (student_id = auth.uid());
+
+-- GOLDEN PORTAL SUPER-ADMIN POLICIES (Full read/write across all tables)
+DROP POLICY IF EXISTS "Golden admin full access profiles" ON public.profiles;
+CREATE POLICY "Golden admin full access profiles" ON public.profiles FOR ALL USING (public.is_golden_admin()) WITH CHECK (public.is_golden_admin());
+
+DROP POLICY IF EXISTS "Golden admin full access institutes" ON public.institutes;
+CREATE POLICY "Golden admin full access institutes" ON public.institutes FOR ALL USING (public.is_golden_admin()) WITH CHECK (public.is_golden_admin());
+
+DROP POLICY IF EXISTS "Golden admin full access classrooms" ON public.classrooms;
+CREATE POLICY "Golden admin full access classrooms" ON public.classrooms FOR ALL USING (public.is_golden_admin()) WITH CHECK (public.is_golden_admin());
+
+DROP POLICY IF EXISTS "Golden admin full access institute_teachers" ON public.institute_teachers;
+CREATE POLICY "Golden admin full access institute_teachers" ON public.institute_teachers FOR ALL USING (public.is_golden_admin()) WITH CHECK (public.is_golden_admin());
+
+DROP POLICY IF EXISTS "Golden admin full access classes" ON public.classes;
+CREATE POLICY "Golden admin full access classes" ON public.classes FOR ALL USING (public.is_golden_admin()) WITH CHECK (public.is_golden_admin());
+
+DROP POLICY IF EXISTS "Golden admin full access students" ON public.students;
+CREATE POLICY "Golden admin full access students" ON public.students FOR ALL USING (public.is_golden_admin()) WITH CHECK (public.is_golden_admin());
+
+DROP POLICY IF EXISTS "Golden admin full access enrollments" ON public.enrollments;
+CREATE POLICY "Golden admin full access enrollments" ON public.enrollments FOR ALL USING (public.is_golden_admin()) WITH CHECK (public.is_golden_admin());
+
+DROP POLICY IF EXISTS "Golden admin full access attendance" ON public.attendance;
+CREATE POLICY "Golden admin full access attendance" ON public.attendance FOR ALL USING (public.is_golden_admin()) WITH CHECK (public.is_golden_admin());
+
+DROP POLICY IF EXISTS "Golden admin full access fee_payments" ON public.fee_payments;
+CREATE POLICY "Golden admin full access fee_payments" ON public.fee_payments FOR ALL USING (public.is_golden_admin()) WITH CHECK (public.is_golden_admin());
+
+DROP POLICY IF EXISTS "Golden admin full access exams" ON public.exams;
+CREATE POLICY "Golden admin full access exams" ON public.exams FOR ALL USING (public.is_golden_admin()) WITH CHECK (public.is_golden_admin());
+
+DROP POLICY IF EXISTS "Golden admin full access exam_results" ON public.exam_results;
+CREATE POLICY "Golden admin full access exam_results" ON public.exam_results FOR ALL USING (public.is_golden_admin()) WITH CHECK (public.is_golden_admin());
 
 -- INSTITUTE_EVENTS
 DROP POLICY IF EXISTS "Institute admins manage own institute events" ON public.institute_events;
