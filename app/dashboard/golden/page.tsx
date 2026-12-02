@@ -57,7 +57,7 @@ export default async function GoldenPortalPage() {
     db
       .from("classes")
       .select(
-        "id, institute_id, teacher_id, classroom_id, title, subject, day_of_week, start_time, end_time, monthly_fee, institutes(name), classrooms(name_or_number), profiles(full_name)"
+        "id, institute_id, teacher_id, classroom_id, title, subject, day_of_week, start_time, end_time, monthly_fee, institutes(name), classrooms(name_or_number), profiles(full_name, avatar_url)"
       )
       .order("title"),
     db
@@ -119,7 +119,11 @@ export default async function GoldenPortalPage() {
     institute_name:
       (c.institutes as { name?: string } | null)?.name ?? "Institute",
     teacher_name:
-      (c.profiles as { full_name?: string } | null)?.full_name ?? "Teacher",
+      (c.profiles as { full_name?: string; avatar_url?: string | null } | null)
+        ?.full_name ?? "Teacher",
+    teacher_avatar_url:
+      (c.profiles as { full_name?: string; avatar_url?: string | null } | null)
+        ?.avatar_url ?? null,
     hall_name:
       (c.classrooms as { name_or_number?: string } | null)?.name_or_number ??
       "TBA",

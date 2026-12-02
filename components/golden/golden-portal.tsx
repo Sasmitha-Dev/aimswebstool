@@ -21,6 +21,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { TeacherAvatar } from "@/components/shared/teacher-avatar";
 import { formatCurrency, formatTime12h, getDayName } from "@/lib/utils";
 
 export interface GoldenInstitute {
@@ -49,6 +50,7 @@ export interface GoldenClassItem {
   subject: string;
   institute_name: string;
   teacher_name: string;
+  teacher_avatar_url: string | null;
   hall_name: string;
   day_of_week: number;
   start_time: string;
@@ -798,23 +800,30 @@ export function GoldenPortal({
                       </div>
                     ) : (
                       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                        <div>
-                          <p className="text-sm font-bold text-[#0F172A]">
-                            {c.title}{" "}
-                            <span className="text-xs font-normal text-[#475569]">
-                              ({c.subject})
-                            </span>
-                          </p>
-                          <p className="text-xs font-medium text-[#4F46E5]">
-                            Teacher: {c.teacher_name}
-                          </p>
-                          <p className="text-xs text-[#475569]">
-                            {c.hall_name} • {getDayName(c.day_of_week)}{" "}
-                            {formatTime12h(c.start_time)}–
-                            {formatTime12h(c.end_time)} •{" "}
-                            {formatCurrency(c.monthly_fee)} • {c.enrolled_count}{" "}
-                            students
-                          </p>
+                        <div className="flex items-center gap-3">
+                          <div>
+                            <p className="text-sm font-bold text-[#0F172A]">
+                              {c.title}{" "}
+                              <span className="text-xs font-normal text-[#475569]">
+                                ({c.subject})
+                              </span>
+                            </p>
+                            <p className="text-xs font-medium text-[#4F46E5]">
+                              Teacher: {c.teacher_name}
+                            </p>
+                            <p className="text-xs text-[#475569]">
+                              {c.hall_name} • {getDayName(c.day_of_week)}{" "}
+                              {formatTime12h(c.start_time)}–
+                              {formatTime12h(c.end_time)} •{" "}
+                              {formatCurrency(c.monthly_fee)} • {c.enrolled_count}{" "}
+                              students
+                            </p>
+                          </div>
+                          <TeacherAvatar
+                            name={c.teacher_name}
+                            avatarUrl={c.teacher_avatar_url}
+                            size="md"
+                          />
                         </div>
                         <div className="flex gap-1">
                           <Button

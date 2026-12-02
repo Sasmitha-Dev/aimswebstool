@@ -5,6 +5,7 @@ import { createClient } from "@/utils/supabase/server";
 import { PublicNavbar } from "@/components/layout/public-navbar";
 import { PublicFooter } from "@/components/layout/public-footer";
 import { Badge } from "@/components/ui/badge";
+import { TeacherAvatar } from "@/components/shared/teacher-avatar";
 import { formatCurrency, formatTime12h, getDayName } from "@/lib/utils";
 
 export const metadata: Metadata = {
@@ -18,7 +19,7 @@ export default async function CoursesPage() {
   const { data: classes } = await supabase
     .from("classes")
     .select(
-      "id, title, subject, monthly_fee, day_of_week, start_time, end_time, institutes(name, slug), profiles(full_name), classrooms(name_or_number)"
+      "id, title, subject, monthly_fee, day_of_week, start_time, end_time, institutes(name, slug), profiles(full_name, avatar_url), classrooms(name_or_number)"
     )
     .eq("is_active", true)
     .order("subject", { ascending: true });
@@ -87,7 +88,10 @@ export default async function CoursesPage() {
           <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {classes.map((cls) => {
               const inst = cls.institutes as { name?: string; slug?: string } | null;
-              const teacher = cls.profiles as { full_name?: string } | null;
+              const teacher = cls.profiles as {
+                full_name?: string;
+                avatar_url?: string | null;
+              } | null;
               const hall = cls.classrooms as { name_or_number?: string } | null;
 
               return (
@@ -105,33 +109,44 @@ export default async function CoursesPage() {
                     <h2 className="mt-3 text-base font-semibold text-[#0F172A]">
                       {cls.title}
                     </h2>
-                    <div className="mt-3 space-y-1.5 text-xs text-[#475569]">
-                      <p className="flex items-center gap-1.5">
-                        <User className="h-3.5 w-3.5 text-slate-400" />
-                        {teacher?.full_name ?? "Lecturer"}
-                      </p>
-                      <p className="flex items-center gap-1.5">
-                        <MapPin className="h-3.5 w-3.5 text-slate-400" />
-                        {inst?.slug ? (
-                          <Link
-                            href={`/institutes/${inst.slug}`}
-                            className="text-[#4F46E5] hover:underline"
-                          >
-                            {inst.name}
-                          </Link>
-                        ) : (
-                          inst?.name ?? "Institute"
-                        )}
-                        {hall?.name_or_number ? ` • ${hall.name_or_number}` : ""}
-                      </p>
-                      <p className="flex items-center gap-1.5">
-                        <Clock className="h-3.5 w-3.5 text-slate-400" />
-                        {getDayName(cls.day_of_week)} •{" "}
-                        <span className="font-mono-num">
-                          {formatTime12h(cls.start_time)} –{" "}
-                          {formatTime12h(cls.end_time)}
-                        </span>
-                      </p>
+                    <div className="mt-3 flex items-center justify-between gap-3">
+                      <div className="min-w-0 space-y-1.5 text-xs text-[#475569]">
+                        <p className="flex items-center gap-1.5">
+                          <User className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                          <span className="truncate">
+                            {teacher?.full_name ?? "Lecturer"}
+                          </span>
+                        </p>
+                        <p className="flex items-center gap-1.5">
+                          <MapPin className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                          <span className="truncate">
+                            {inst?.slug ? (
+                              <Link
+                                href={`/institutes/${inst.slug}`}
+                                className="text-[#4F46E5] hover:underline"
+                              >
+                                {inst.name}
+                              </Link>
+                            ) : (
+                              inst?.name ?? "Institute"
+                            )}
+                            {hall?.name_or_number ? ` • ${hall.name_or_number}` : ""}
+                          </span>
+                        </p>
+                        <p className="flex items-center gap-1.5">
+                          <Clock className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                          {getDayName(cls.day_of_week)} •{" "}
+                          <span className="font-mono-num">
+                            {formatTime12h(cls.start_time)} –{" "}
+                            {formatTime12h(cls.end_time)}
+                          </span>
+                        </p>
+                      </div>
+                      <TeacherAvatar
+                        name={teacher?.full_name ?? "Lecturer"}
+                        avatarUrl={teacher?.avatar_url ?? null}
+                        size="lg"
+                      />
                     </div>
                   </div>
                   <Link

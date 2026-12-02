@@ -25,7 +25,7 @@ export default async function StudentDashboardPage() {
     supabase
       .from("enrollments")
       .select(
-        "id, class_id, institute_id, is_free_card, classes(title, subject, day_of_week, start_time, profiles(full_name)), institutes(name)"
+        "id, class_id, institute_id, is_free_card, classes(title, subject, day_of_week, start_time, profiles(full_name, avatar_url)), institutes(name)"
       )
       .eq("student_id", userId)
       .eq("status", "active"),
@@ -37,7 +37,7 @@ export default async function StudentDashboardPage() {
     supabase
       .from("classes")
       .select(
-        "id, institute_id, title, subject, monthly_fee, day_of_week, start_time, institutes(name), profiles(full_name)"
+        "id, institute_id, title, subject, monthly_fee, day_of_week, start_time, institutes(name), profiles(full_name, avatar_url)"
       )
       .eq("is_active", true)
       .order("title"),
@@ -77,7 +77,11 @@ export default async function StudentDashboardPage() {
       title: c.title,
       subject: c.subject,
       teacher_name:
-        (c.profiles as { full_name?: string } | null)?.full_name ?? "Teacher",
+        (c.profiles as { full_name?: string; avatar_url?: string | null } | null)
+          ?.full_name ?? "Teacher",
+      teacher_avatar_url:
+        (c.profiles as { full_name?: string; avatar_url?: string | null } | null)
+          ?.avatar_url ?? null,
       day_of_week: c.day_of_week,
       start_time: c.start_time,
       monthly_fee: Number(c.monthly_fee),
@@ -98,7 +102,7 @@ export default async function StudentDashboardPage() {
       subject?: string;
       day_of_week?: number;
       start_time?: string;
-      profiles?: { full_name?: string } | null;
+      profiles?: { full_name?: string; avatar_url?: string | null } | null;
     } | null;
     const inst = e.institutes as { name?: string } | null;
     return {
@@ -108,6 +112,7 @@ export default async function StudentDashboardPage() {
       subject: cls?.subject ?? "",
       instituteName: inst?.name ?? "Institute",
       teacherName: cls?.profiles?.full_name ?? "Teacher",
+      teacherAvatarUrl: cls?.profiles?.avatar_url ?? null,
       dayOfWeek: cls?.day_of_week ?? 0,
       startTime: cls?.start_time ?? "08:00:00",
     };

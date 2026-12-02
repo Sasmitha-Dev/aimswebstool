@@ -15,7 +15,7 @@ export default async function StudentClassesPage() {
     supabase
       .from("classes")
       .select(
-        "id, institute_id, title, subject, monthly_fee, day_of_week, start_time, end_time, institutes(name), profiles(full_name), classrooms(name_or_number)"
+        "id, institute_id, title, subject, monthly_fee, day_of_week, start_time, end_time, institutes(name), profiles(full_name, avatar_url), classrooms(name_or_number)"
       )
       .eq("is_active", true)
       .order("title"),
@@ -36,7 +36,11 @@ export default async function StudentClassesPage() {
       title: c.title,
       subject: c.subject,
       teacher_name:
-        (c.profiles as { full_name?: string } | null)?.full_name ?? "Teacher",
+        (c.profiles as { full_name?: string; avatar_url?: string | null } | null)
+          ?.full_name ?? "Teacher",
+      teacher_avatar_url:
+        (c.profiles as { full_name?: string; avatar_url?: string | null } | null)
+          ?.avatar_url ?? null,
       hall_name:
         (c.classrooms as { name_or_number?: string } | null)?.name_or_number ??
         "Hall TBA",

@@ -10,6 +10,7 @@ import { Input, Select } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { DataTable, type Column } from "@/components/ui/data-table";
 import { ConfirmDialog, type ConfirmState } from "@/components/ui/confirm-dialog";
+import { TeacherAvatar } from "@/components/shared/teacher-avatar";
 import { formatCurrency, formatTime12h, getDayName } from "@/lib/utils";
 import type { Classroom } from "@/lib/types";
 
@@ -23,6 +24,7 @@ interface ClassRow {
   end_time: string;
   classroom_id: string | null;
   teacher_name: string;
+  teacher_avatar_url: string | null;
   hall_name: string;
   enrolled_count: number;
 }
@@ -261,7 +263,16 @@ export function ClassesManager({
       header: "Teacher",
       sortable: true,
       sortValue: (r) => r.teacher_name,
-      render: (r) => <span className="text-xs">{r.teacher_name}</span>,
+      render: (r) => (
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs">{r.teacher_name}</span>
+          <TeacherAvatar
+            name={r.teacher_name}
+            avatarUrl={r.teacher_avatar_url}
+            size="sm"
+          />
+        </div>
+      ),
     },
     {
       key: "schedule",

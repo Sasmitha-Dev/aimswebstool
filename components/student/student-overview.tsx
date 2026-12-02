@@ -25,6 +25,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Input, Select } from "@/components/ui/input";
 import { ConfirmDialog, type ConfirmState } from "@/components/ui/confirm-dialog";
+import { TeacherAvatar } from "@/components/shared/teacher-avatar";
 import { formatCurrency, formatTime12h, getDayName } from "@/lib/utils";
 
 interface AvailableClass {
@@ -34,6 +35,7 @@ interface AvailableClass {
   title: string;
   subject: string;
   teacher_name: string;
+  teacher_avatar_url: string | null;
   day_of_week: number;
   start_time: string;
   monthly_fee: number;
@@ -69,6 +71,7 @@ interface EnrolledClassItem {
   subject: string;
   instituteName: string;
   teacherName: string;
+  teacherAvatarUrl: string | null;
   dayOfWeek: number;
   startTime: string;
 }
@@ -465,20 +468,29 @@ export function StudentOverview({
                           </h3>
                           <Badge variant="indigo">{ec.subject}</Badge>
                         </div>
-                        <div className="mt-2.5 space-y-1 text-xs text-[#475569]">
-                          <p className="flex items-center gap-1.5 font-medium text-[#4F46E5]">
-                            <User className="h-3.5 w-3.5 shrink-0" />
-                            Teacher: {ec.teacherName}
-                          </p>
-                          <p className="flex items-center gap-1.5">
-                            <Building2 className="h-3.5 w-3.5 shrink-0" />
-                            {ec.instituteName}
-                          </p>
-                          <p className="flex items-center gap-1.5 font-mono-num">
-                            <Clock className="h-3.5 w-3.5 shrink-0" />
-                            {getDayName(ec.dayOfWeek)}{" "}
-                            {formatTime12h(ec.startTime)}
-                          </p>
+                        <div className="mt-2.5 flex items-center justify-between gap-3">
+                          <div className="min-w-0 space-y-1 text-xs text-[#475569]">
+                            <p className="flex items-center gap-1.5 font-medium text-[#4F46E5]">
+                              <User className="h-3.5 w-3.5 shrink-0" />
+                              <span className="truncate">
+                                Teacher: {ec.teacherName}
+                              </span>
+                            </p>
+                            <p className="flex items-center gap-1.5">
+                              <Building2 className="h-3.5 w-3.5 shrink-0" />
+                              <span className="truncate">{ec.instituteName}</span>
+                            </p>
+                            <p className="flex items-center gap-1.5 font-mono-num">
+                              <Clock className="h-3.5 w-3.5 shrink-0" />
+                              {getDayName(ec.dayOfWeek)}{" "}
+                              {formatTime12h(ec.startTime)}
+                            </p>
+                          </div>
+                          <TeacherAvatar
+                            name={ec.teacherName}
+                            avatarUrl={ec.teacherAvatarUrl}
+                            size="lg"
+                          />
                         </div>
                       </div>
 
@@ -629,20 +641,29 @@ export function StudentOverview({
                             </h3>
                             <Badge variant="neutral">{cls.subject}</Badge>
                           </div>
-                          <div className="mt-2.5 space-y-1 text-xs text-[#475569]">
-                            <p className="flex items-center gap-1.5 font-medium text-[#4F46E5]">
-                              <User className="h-3.5 w-3.5 shrink-0" />
-                              Teacher: {cls.teacher_name}
-                            </p>
-                            <p className="flex items-center gap-1.5">
-                              <Building2 className="h-3.5 w-3.5 shrink-0" />
-                              {cls.institute_name}
-                            </p>
-                            <p className="flex items-center gap-1.5 font-mono-num">
-                              <Clock className="h-3.5 w-3.5 shrink-0" />
-                              {getDayName(cls.day_of_week)}{" "}
-                              {formatTime12h(cls.start_time)}
-                            </p>
+                          <div className="mt-2.5 flex items-center justify-between gap-3">
+                            <div className="min-w-0 space-y-1 text-xs text-[#475569]">
+                              <p className="flex items-center gap-1.5 font-medium text-[#4F46E5]">
+                                <User className="h-3.5 w-3.5 shrink-0" />
+                                <span className="truncate">
+                                  Teacher: {cls.teacher_name}
+                                </span>
+                              </p>
+                              <p className="flex items-center gap-1.5">
+                                <Building2 className="h-3.5 w-3.5 shrink-0" />
+                                <span className="truncate">{cls.institute_name}</span>
+                              </p>
+                              <p className="flex items-center gap-1.5 font-mono-num">
+                                <Clock className="h-3.5 w-3.5 shrink-0" />
+                                {getDayName(cls.day_of_week)}{" "}
+                                {formatTime12h(cls.start_time)}
+                              </p>
+                            </div>
+                            <TeacherAvatar
+                              name={cls.teacher_name}
+                              avatarUrl={cls.teacher_avatar_url}
+                              size="lg"
+                            />
                           </div>
                         </div>
 

@@ -6,6 +6,7 @@ import { createClient } from "@/utils/supabase/server";
 import { PublicNavbar } from "@/components/layout/public-navbar";
 import { PublicFooter } from "@/components/layout/public-footer";
 import { Badge } from "@/components/ui/badge";
+import { TeacherAvatar } from "@/components/shared/teacher-avatar";
 import { formatCurrency, formatTime12h, getDayName } from "@/lib/utils";
 
 interface Props {
@@ -50,7 +51,7 @@ export default async function InstituteDetailPage({ params }: Props) {
   const { data: classes } = await supabase
     .from("classes")
     .select(
-      "id, title, subject, monthly_fee, day_of_week, start_time, end_time, profiles(full_name), classrooms(name_or_number, max_capacity)"
+      "id, title, subject, monthly_fee, day_of_week, start_time, end_time, profiles(full_name, avatar_url), classrooms(name_or_number, max_capacity)"
     )
     .eq("institute_id", institute.id)
     .eq("is_active", true)
@@ -131,9 +132,13 @@ export default async function InstituteDetailPage({ params }: Props) {
           ) : (
             <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {classes.map((cls) => {
+                const teacherProfile = cls.profiles as {
+                  full_name?: string;
+                  avatar_url?: string | null;
+                } | null;
                 const teacherName =
-                  (cls.profiles as { full_name?: string } | null)?.full_name ??
-                  "Assigned Lecturer";
+                  teacherProfile?.full_name ?? "Assigned Lecturer";
+                const teacherAvatarUrl = teacherProfile?.avatar_url ?? null;
                 const hallName =
                   (cls.classrooms as { name_or_number?: string } | null)
                     ?.name_or_number ?? "Hall TBA";
@@ -153,22 +158,29 @@ export default async function InstituteDetailPage({ params }: Props) {
                       <h3 className="mt-3 text-base font-semibold text-[#0F172A]">
                         {cls.title}
                       </h3>
-                      <div className="mt-3 space-y-1.5 text-xs text-[#475569]">
-                        <p className="flex items-center gap-1.5">
-                          <User className="h-3.5 w-3.5 text-slate-400" />
-                          {teacherName}
-                        </p>
-                        <p className="flex items-center gap-1.5">
-                          <Clock className="h-3.5 w-3.5 text-slate-400" />
-                          {getDayName(cls.day_of_week)} •{" "}
-                          <span className="font-mono-num">
-                            {formatTime12h(cls.start_time)} –{" "}
-                            {formatTime12h(cls.end_time)}
-                          </span>
-                        </p>
-                        <p className="text-[11px] text-slate-500">
-                          Classroom: {hallName}
-                        </p>
+                      <div className="mt-3 flex items-center justify-between gap-3">
+                        <div className="min-w-0 space-y-1.5 text-xs text-[#475569]">
+                          <p className="flex items-center gap-1.5">
+                            <User className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                            <span className="truncate">{teacherName}</span>
+                          </p>
+                          <p className="flex items-center gap-1.5">
+                            <Clock className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                            {getDayName(cls.day_of_week)} •{" "}
+                            <span className="font-mono-num">
+                              {formatTime12h(cls.start_time)} –{" "}
+                              {formatTime12h(cls.end_time)}
+                            </span>
+                          </p>
+                          <p className="text-[11px] text-slate-500">
+                            Classroom: {hallName}
+                          </p>
+                        </div>
+                        <TeacherAvatar
+                          name={teacherName}
+                          avatarUrl={teacherAvatarUrl}
+                          size="lg"
+                        />
                       </div>
                     </div>
                   </div>
