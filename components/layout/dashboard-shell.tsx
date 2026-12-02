@@ -18,6 +18,7 @@ import {
   Menu,
   MessageSquare,
   QrCode,
+  Radio,
   ScanLine,
   School,
   UserCheck,
@@ -41,6 +42,7 @@ interface NavLinkItem {
 const navByRole: Record<UserRole, NavLinkItem[]> = {
   institute_admin: [
     { label: "Overview", href: "/dashboard/institute", icon: LayoutDashboard },
+    { label: "Live & Timetable", href: "/dashboard/institute/live", icon: Radio },
     { label: "QR Station", href: "/dashboard/institute/scanner", icon: ScanLine },
     { label: "Classes & Enrollment", href: "/dashboard/institute/classes", icon: GraduationCap },
     { label: "Students & Progress", href: "/dashboard/institute/students", icon: UserCheck },
@@ -50,6 +52,7 @@ const navByRole: Record<UserRole, NavLinkItem[]> = {
   ],
   teacher: [
     { label: "Workspace", href: "/dashboard/teacher", icon: LayoutDashboard },
+    { label: "Timetable", href: "/dashboard/teacher/timetable", icon: Calendar },
     { label: "Classes & Free Cards", href: "/dashboard/teacher/classes", icon: GraduationCap },
     { label: "Students & Progress", href: "/dashboard/teacher/students", icon: UserCheck },
     { label: "Hall Booking", href: "/dashboard/teacher/halls", icon: Calendar },

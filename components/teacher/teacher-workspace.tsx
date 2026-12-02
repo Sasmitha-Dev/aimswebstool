@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Building2, Calendar, GraduationCap, Plus, Trash2, Users } from "lucide-react";
@@ -47,6 +47,21 @@ export function TeacherWorkspace({
   const [selectedInstitute, setSelectedInstitute] = useState<string>("all");
   const [joinInstituteId, setJoinInstituteId] = useState<string>("");
   const [joining, setJoining] = useState(false);
+  const [now, setNow] = useState<Date>(() => new Date());
+
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 15000);
+    return () => clearInterval(id);
+  }, []);
+
+  function isClassLive(cls: TeacherClassSummary) {
+    if (cls.day_of_week !== now.getDay()) return false;
+    const hh = String(now.getHours()).padStart(2, "0");
+    const mm = String(now.getMinutes()).padStart(2, "0");
+    const ss = String(now.getSeconds()).padStart(2, "0");
+    const current = `${hh}:${mm}:${ss}`;
+    return current >= cls.start_time && current <= cls.end_time;
+  }
 
   const unaffiliated = allInstitutes.filter(
     (inst) => !affiliations.some((a) => a.id === inst.id)
@@ -188,36 +203,47 @@ export function TeacherWorkspace({
                 or ask your institute admin to assign you to a class.
               </p>
             ) : (
-              filteredClasses.map((cls) => (
-                <div
-                  key={cls.id}
-                  className="flex flex-col gap-2 py-3.5 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
-                >
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <p className="text-sm font-semibold text-[#0F172A]">
-                        {cls.title}
+              filteredClasses.map((cls) => {
+                const live = isClassLive(cls);
+                return (
+                  <div
+                    key={cls.id}
+                    className={`flex flex-col gap-2 py-3.5 px-2 rounded-lg first:pt-2 last:pb-2 sm:flex-row sm:items-center sm:justify-between ${
+                      live ? "bg-emerald-50" : ""
+                    }`}
+                  >
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <p className="text-sm font-semibold text-[#0F172A]">
+                          {cls.title}
+                        </p>
+                        <Badge variant="indigo">{cls.institute_name}</Badge>
+                        {live && (
+                          <Badge variant="emerald">
+                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                            Active Now
+                          </Badge>
+                        )}
+                      </div>
+                      <p className="mt-0.5 text-xs text-[#475569]">
+                        {cls.subject} • {cls.hall_name} •{" "}
+                        <span className="font-mono-num">
+                          {cls.enrolled_count} enrolled
+                        </span>
                       </p>
-                      <Badge variant="indigo">{cls.institute_name}</Badge>
                     </div>
-                    <p className="mt-0.5 text-xs text-[#475569]">
-                      {cls.subject} • {cls.hall_name} •{" "}
-                      <span className="font-mono-num">
-                        {cls.enrolled_count} enrolled
-                      </span>
-                    </p>
+                    <div className="text-left sm:text-right">
+                      <p className="text-xs font-medium text-[#0F172A]">
+                        {getDayName(cls.day_of_week)}
+                      </p>
+                      <p className="font-mono-num text-xs text-[#475569]">
+                        {formatTime12h(cls.start_time)} –{" "}
+                        {formatTime12h(cls.end_time)}
+                      </p>
+                    </div>
                   </div>
-                  <div className="text-left sm:text-right">
-                    <p className="text-xs font-medium text-[#0F172A]">
-                      {getDayName(cls.day_of_week)}
-                    </p>
-                    <p className="font-mono-num text-xs text-[#475569]">
-                      {formatTime12h(cls.start_time)} –{" "}
-                      {formatTime12h(cls.end_time)}
-                    </p>
-                  </div>
-                </div>
-              ))
+                );
+              })
             )}
           </CardContent>
         </Card>
