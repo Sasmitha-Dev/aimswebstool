@@ -27,6 +27,7 @@ import {
 import { createClient } from "@/utils/supabase/client";
 import { Badge } from "@/components/ui/badge";
 import { CommandPalette, type CommandItem } from "@/components/ui/command-palette";
+import { NotificationBell } from "@/components/layout/notification-bell";
 import { ThemeToggle } from "@/components/theme-provider";
 import { cn } from "@/lib/utils";
 import type { UserRole } from "@/lib/types";
@@ -285,6 +286,7 @@ export function DashboardShell({
             >
               Browse Courses
             </Link>
+            <NotificationBell />
             <ThemeToggle />
             <Badge variant={roleLabels[role].variant}>
               {roleLabels[role].label}

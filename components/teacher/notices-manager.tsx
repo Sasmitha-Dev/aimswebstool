@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Send } from "lucide-react";
+import { Send, Trash2 } from "lucide-react";
 import { createClient } from "@/utils/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -86,6 +86,19 @@ export function NoticesManager({
       router.refresh();
     }
     setSending(false);
+  }
+
+  async function removeNotice(noticeId: string) {
+    setMsg(null);
+    const supabase = createClient();
+    const { error } = await supabase
+      .from("notices")
+      .delete()
+      .eq("id", noticeId)
+      .eq("sender_id", teacherId);
+    if (error) setMsg(error.message);
+    else setMsg("Notice removed.");
+    router.refresh();
   }
 
   return (
@@ -218,15 +231,25 @@ export function NoticesManager({
                     <p className="text-sm font-semibold text-[#0F172A]">
                       {n.title}
                     </p>
-                    <Badge
-                      variant={
-                        n.target_audience === "institute" ? "amber" : "indigo"
-                      }
-                    >
-                      {n.target_audience === "institute"
-                        ? "To Admin"
-                        : n.class_title ?? "Class"}
-                    </Badge>
+                    <div className="flex items-center gap-1.5">
+                      <Badge
+                        variant={
+                          n.target_audience === "institute" ? "amber" : "indigo"
+                        }
+                      >
+                        {n.target_audience === "institute"
+                          ? "To Admin"
+                          : n.class_title ?? "Class"}
+                      </Badge>
+                      <button
+                        type="button"
+                        onClick={() => removeNotice(n.id)}
+                        className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
+                        title="Remove notice"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
                   </div>
                   <p className="mt-1 text-xs text-[#475569]">{n.content}</p>
                   <p className="mt-1 text-[11px] text-slate-400">
