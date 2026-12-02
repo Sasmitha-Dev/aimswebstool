@@ -99,6 +99,7 @@ export async function POST(req: Request) {
           phone: cleanPhone,
           subject: cleanSubject,
           guardian_contact: cleanGuardian,
+          ...(cleanAvatar !== undefined ? { avatar_url: cleanAvatar } : {}),
         },
       };
       if (cleanEmail !== (user.email ?? "").toLowerCase()) {
@@ -139,6 +140,7 @@ export async function POST(req: Request) {
             full_name: cleanName,
             email: cleanEmail,
             phone: cleanPhone,
+            ...(cleanAvatar !== undefined ? { avatar_url: cleanAvatar } : {}),
           })
           .eq("id", user.id);
         if (retryErr) {
