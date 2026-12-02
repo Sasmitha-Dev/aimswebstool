@@ -8,6 +8,8 @@ import {
   BookOpen,
   Building2,
   Calendar,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   CreditCard,
   MapPin,
@@ -105,6 +107,7 @@ export function StudentOverview({
   const [instituteFilter, setInstituteFilter] = useState<string>("all");
   const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
   const [kpiSlide, setKpiSlide] = useState(0);
+  const [touchStartX, setTouchStartX] = useState<number | null>(null);
   const [msg, setMsg] = useState<{ type: "ok" | "err"; text: string } | null>(
     null
   );
@@ -261,9 +264,23 @@ export function StudentOverview({
         </div>
       </div>
 
-      {/* Mobile Auto-Sliding KPI Card */}
+      {/* Mobile Auto & Manual Sliding KPI Card */}
       <div className="sm:hidden">
-        <Card className="overflow-hidden">
+        <Card
+          className="overflow-hidden touch-pan-y"
+          onTouchStart={(e) => setTouchStartX(e.touches[0]?.clientX ?? null)}
+          onTouchEnd={(e) => {
+            if (touchStartX === null) return;
+            const endX = e.changedTouches[0]?.clientX ?? touchStartX;
+            const diff = touchStartX - endX;
+            if (Math.abs(diff) > 35) {
+              setKpiSlide((prev) =>
+                diff > 0 ? (prev + 1) % 3 : (prev + 2) % 3
+              );
+            }
+            setTouchStartX(null);
+          }}
+        >
           <div
             className="flex transition-transform duration-500 ease-out"
             style={{ transform: `translateX(-${kpiSlide * 100}%)` }}
@@ -287,20 +304,38 @@ export function StudentOverview({
               );
             })}
           </div>
-          <div className="flex items-center justify-center gap-1.5 pb-3">
-            {kpiCards.map((k, idx) => (
-              <button
-                key={k.label}
-                type="button"
-                onClick={() => setKpiSlide(idx)}
-                aria-label={`Show ${k.label}`}
-                className={`h-1.5 rounded-full transition-all cursor-pointer ${
-                  kpiSlide === idx
-                    ? "w-5 bg-[#4F46E5]"
-                    : "w-1.5 bg-slate-300 dark:bg-slate-600"
-                }`}
-              />
-            ))}
+          <div className="flex items-center justify-between px-4 pb-3">
+            <button
+              type="button"
+              onClick={() => setKpiSlide((prev) => (prev + 2) % 3)}
+              aria-label="Previous card"
+              className="rounded-md border border-[#E2E8F0] p-1 text-[#475569] hover:text-[#0F172A] cursor-pointer"
+            >
+              <ChevronLeft className="h-3.5 w-3.5" />
+            </button>
+            <div className="flex items-center gap-1.5">
+              {kpiCards.map((k, idx) => (
+                <button
+                  key={k.label}
+                  type="button"
+                  onClick={() => setKpiSlide(idx)}
+                  aria-label={`Show ${k.label}`}
+                  className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                    kpiSlide === idx
+                      ? "w-5 bg-[#4F46E5]"
+                      : "w-1.5 bg-slate-300 dark:bg-slate-600"
+                  }`}
+                />
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => setKpiSlide((prev) => (prev + 1) % 3)}
+              aria-label="Next card"
+              className="rounded-md border border-[#E2E8F0] p-1 text-[#475569] hover:text-[#0F172A] cursor-pointer"
+            >
+              <ChevronRight className="h-3.5 w-3.5" />
+            </button>
           </div>
         </Card>
       </div>
