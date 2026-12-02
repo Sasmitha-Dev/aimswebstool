@@ -218,6 +218,100 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: true });
     }
 
+    if (action === "update_enrollment") {
+      const { error } = await db
+        .from("enrollments")
+        .update({
+          status: body.status,
+          is_free_card: Boolean(body.isFreeCard),
+        })
+        .eq("id", body.enrollmentId);
+      if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+      return NextResponse.json({ ok: true });
+    }
+
+    if (action === "create_classroom") {
+      const { error } = await db.from("classrooms").insert({
+        institute_id: body.instituteId,
+        name_or_number: String(body.nameOrNumber ?? "").trim(),
+        max_capacity: Number(body.maxCapacity ?? 40),
+        facilities: String(body.facilities ?? "")
+          .split(",")
+          .map((s: string) => s.trim())
+          .filter(Boolean),
+        is_active: true,
+      });
+      if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+      return NextResponse.json({ ok: true });
+    }
+
+    if (action === "update_classroom") {
+      const { error } = await db
+        .from("classrooms")
+        .update({
+          name_or_number: String(body.nameOrNumber ?? "").trim(),
+          max_capacity: Number(body.maxCapacity ?? 40),
+          facilities: String(body.facilities ?? "")
+            .split(",")
+            .map((s: string) => s.trim())
+            .filter(Boolean),
+        })
+        .eq("id", body.id);
+      if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+      return NextResponse.json({ ok: true });
+    }
+
+    if (action === "delete_classroom") {
+      const { error } = await db.from("classrooms").delete().eq("id", body.id);
+      if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+      return NextResponse.json({ ok: true });
+    }
+
+    if (action === "create_class") {
+      const start = String(body.startTime ?? "08:30");
+      const end = String(body.endTime ?? "10:30");
+      const { error } = await db.from("classes").insert({
+        institute_id: body.instituteId,
+        teacher_id: body.teacherId,
+        classroom_id: body.classroomId || null,
+        title: String(body.title ?? "").trim(),
+        subject: String(body.subject ?? "").trim(),
+        monthly_fee: Number(body.monthlyFee ?? 0),
+        day_of_week: Number(body.dayOfWeek ?? 6),
+        start_time: start.length === 5 ? `${start}:00` : start,
+        end_time: end.length === 5 ? `${end}:00` : end,
+        is_active: true,
+      });
+      if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+      return NextResponse.json({ ok: true });
+    }
+
+    if (action === "update_class") {
+      const start = String(body.startTime ?? "08:30");
+      const end = String(body.endTime ?? "10:30");
+      const { error } = await db
+        .from("classes")
+        .update({
+          title: String(body.title ?? "").trim(),
+          subject: String(body.subject ?? "").trim(),
+          teacher_id: body.teacherId,
+          classroom_id: body.classroomId || null,
+          monthly_fee: Number(body.monthlyFee ?? 0),
+          day_of_week: Number(body.dayOfWeek ?? 6),
+          start_time: start.length === 5 ? `${start}:00` : start,
+          end_time: end.length === 5 ? `${end}:00` : end,
+        })
+        .eq("id", body.id);
+      if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+      return NextResponse.json({ ok: true });
+    }
+
+    if (action === "delete_class") {
+      const { error } = await db.from("classes").delete().eq("id", body.id);
+      if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+      return NextResponse.json({ ok: true });
+    }
+
     return NextResponse.json({ error: "Unknown action" }, { status: 400 });
   } catch (err) {
     return NextResponse.json(
