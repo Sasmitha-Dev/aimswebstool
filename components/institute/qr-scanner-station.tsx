@@ -1,12 +1,13 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Camera,
   CameraOff,
   CheckCircle2,
   Clock,
   CreditCard,
+  ImageUp,
   QrCode,
   Search,
   UserCheck,
@@ -15,7 +16,7 @@ import { createClient } from "@/utils/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
+import { Input, Select } from "@/components/ui/input";
 import {
   formatCurrency,
   formatTime12h,
@@ -61,136 +62,64 @@ export function QrScannerStation({
   adminId: string;
 }) {
   const [cameraActive, setCameraActive] = useState(false);
+  const [cameras, setCameras] = useState<{ id: string; label: string }[]>([]);
+  const [selectedCameraId, setSelectedCameraId] = useState<string>("");
   const [manualToken, setManualToken] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [actionMsg, setActionMsg] = useState<string | null>(null);
   const [student, setStudent] = useState<ScannedStudentData | null>(null);
-  const scannerRef = useRef<{ stop: () => Promise<void> } | null>(null);
+  const scannerRef = useRef<{ stop: () => Promise<void>; clear?: () => void } | null>(null);
+  const lastScanRef = useRef<{ token: string; at: number }>({ token: "", at: 0 });
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const billingMonth = getCurrentBillingMonth();
   const todayDate = new Date().toISOString().slice(0, 10);
   const todayDow = new Date().getDay();
 
-  async function lookupStudentByToken(token: string) {
-    const cleanToken = token.trim();
-    if (!cleanToken) return;
-    setLoading(true);
-    setError(null);
-    setActionMsg(null);
+  const lookupStudentByToken = useCallback(
+    async (token: string, fromCamera = false) => {
+      const cleanToken = token.trim().toUpperCase();
+      if (!cleanToken) return;
 
-    const supabase = createClient();
-
-    const { data: studentRow, error: stuErr } = await supabase
-      .from("students")
-      .select("id, qr_code_token, guardian_contact, profiles(full_name, email, phone, avatar_url)")
-      .eq("qr_code_token", cleanToken)
-      .single();
-
-    if (stuErr || !studentRow) {
-      setStudent(null);
-      setError(`No student found with QR token "${cleanToken}".`);
-      setLoading(false);
-      return;
-    }
-
-    const { data: enrollments } = await supabase
-      .from("enrollments")
-      .select(
-        `
-        id,
-        class_id,
-        is_free_card,
-        classes(
-          id,
-          title,
-          subject,
-          monthly_fee,
-          day_of_week,
-          start_time,
-          end_time,
-          profiles(full_name),
-          classrooms(name_or_number)
-        )
-      `
-      )
-      .eq("student_id", studentRow.id)
-      .eq("institute_id", instituteId)
-      .eq("status", "active");
-
-    const { data: fees } = await supabase
-      .from("fee_payments")
-      .select("class_id, status, receipt_number")
-      .eq("student_id", studentRow.id)
-      .eq("institute_id", instituteId)
-      .eq("billing_month", billingMonth);
-
-    const { data: attToday } = await supabase
-      .from("attendance")
-      .select("class_id, status")
-      .eq("student_id", studentRow.id)
-      .eq("institute_id", instituteId)
-      .eq("date", todayDate);
-
-    const profile = studentRow.profiles as {
-      full_name?: string;
-      email?: string;
-      phone?: string | null;
-      avatar_url?: string | null;
-    } | null;
-
-    const mappedEnrollments: ScannedEnrollment[] = (enrollments ?? []).map((e) => {
-      const cls = e.classes as unknown as {
-        id: string;
-        title: string;
-        subject: string;
-        monthly_fee: number;
-        day_of_week: number;
-        start_time: string;
-        end_time: string;
-        profiles?: { full_name?: string } | null;
-        classrooms?: { name_or_number?: string } | null;
-      };
-      const feeRow = (fees ?? []).find((f) => f.class_id === e.class_id);
-      const attRow = (attToday ?? []).find((a) => a.class_id === e.class_id);
-
-      let feeStatus: "paid" | "unpaid" | "free_card" = "unpaid";
-      if (e.is_free_card || feeRow?.status === "free_card") {
-        feeStatus = "free_card";
-      } else if (feeRow?.status === "paid") {
-        feeStatus = "paid";
+      // Debounce rapid duplicate camera reads within 3 seconds
+      const now = Date.now();
+      if (
+        fromCamera &&
+        lastScanRef.current.token === cleanToken &&
+        now - lastScanRef.current.at < 3000
+      ) {
+        return;
       }
+      lastScanRef.current = { token: cleanToken, at: now };
 
-      return {
-        enrollmentId: e.id,
-        classId: e.class_id,
-        title: cls.title,
-        subject: cls.subject,
-        monthlyFee: Number(cls.monthly_fee),
-        dayOfWeek: cls.day_of_week,
-        startTime: cls.start_time,
-        endTime: cls.end_time,
-        hallName: cls.classrooms?.name_or_number ?? "Hall TBA",
-        teacherName: cls.profiles?.full_name ?? "Lecturer",
-        isFreeCard: e.is_free_card,
-        feeStatus,
-        receiptNumber: feeRow?.receipt_number,
-        attendanceToday: (attRow?.status as "present" | "late" | "absent") ?? null,
-      };
-    });
+      setManualToken(cleanToken);
+      setLoading(true);
+      setError(null);
+      setActionMsg(null);
 
-    setStudent({
-      studentId: studentRow.id,
-      fullName: profile?.full_name ?? "Student",
-      email: profile?.email ?? "",
-      phone: profile?.phone ?? null,
-      avatarUrl: profile?.avatar_url ?? null,
-      guardianContact: studentRow.guardian_contact,
-      qrCodeToken: studentRow.qr_code_token,
-      enrollments: mappedEnrollments,
-    });
-    setLoading(false);
-  }
+      try {
+        const res = await fetch("/api/institute/qr-lookup", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ instituteId, token: cleanToken }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          setStudent(null);
+          setError(data.error ?? `No student found with QR token "${cleanToken}".`);
+        } else {
+          setStudent(data.student);
+          setActionMsg(`Loaded pass for ${data.student.fullName}`);
+        }
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Failed to look up QR token.");
+      } finally {
+        setLoading(false);
+      }
+    },
+    [instituteId]
+  );
 
   useEffect(() => {
     if (!cameraActive) return;
@@ -200,27 +129,46 @@ export function QrScannerStation({
       try {
         const { Html5Qrcode } = await import("html5-qrcode");
         if (cancelled) return;
+
+        const deviceList = await Html5Qrcode.getCameras().catch(() => []);
+        if (!cancelled && deviceList.length > 0) {
+          setCameras(
+            deviceList.map((d, i) => ({
+              id: d.id,
+              label: d.label || `Camera ${i + 1}`,
+            }))
+          );
+        }
+
         const html5Qr = new Html5Qrcode("aims-qr-reader");
         scannerRef.current = {
           stop: async () => {
             if (html5Qr.isScanning) {
               await html5Qr.stop();
             }
+            html5Qr.clear();
           },
         };
+
+        const cameraConfig =
+          selectedCameraId ||
+          (deviceList.length > 0
+            ? deviceList[deviceList.length - 1].id
+            : { facingMode: "environment" });
+
         await html5Qr.start(
-          { facingMode: "environment" },
-          { fps: 10, qrbox: { width: 220, height: 220 } },
+          cameraConfig,
+          { fps: 10, qrbox: { width: 220, height: 220 }, aspectRatio: 1.0 },
           (decodedText) => {
-            lookupStudentByToken(decodedText);
+            lookupStudentByToken(decodedText, true);
           },
           () => {}
         );
       } catch (err) {
         setError(
           err instanceof Error
-            ? `Camera error: ${err.message}`
-            : "Unable to access camera. Use manual QR token lookup."
+            ? `Camera error: ${err.message}. You can also upload a QR PNG or enter the token manually.`
+            : "Unable to access camera. Use QR image upload or manual token lookup."
         );
         setCameraActive(false);
       }
@@ -231,8 +179,27 @@ export function QrScannerStation({
     return () => {
       cancelled = true;
       scannerRef.current?.stop().catch(() => {});
+      scannerRef.current = null;
     };
-  }, [cameraActive]);
+  }, [cameraActive, selectedCameraId, lookupStudentByToken]);
+
+  async function handleQrImageUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setError(null);
+    setActionMsg(null);
+    try {
+      const { Html5Qrcode } = await import("html5-qrcode");
+      const tempScanner = new Html5Qrcode("aims-qr-file-temp");
+      const decodedText = await tempScanner.scanFile(file, false);
+      tempScanner.clear();
+      await lookupStudentByToken(decodedText, false);
+    } catch {
+      setError("Could not detect a valid QR code in that image. Try a clearer image or enter the AIMS token manually.");
+    } finally {
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  }
 
   async function markAttendance(classId: string, status: "present" | "late") {
     if (!student) return;
@@ -310,7 +277,6 @@ export function QrScannerStation({
     );
   }
 
-  // Determine active/today's classes vs other classes
   const nowTime = new Date().toTimeString().slice(0, 8);
   const todaysClasses =
     student?.enrollments.filter((e) => e.dayOfWeek === todayDow) ?? [];
@@ -331,20 +297,35 @@ export function QrScannerStation({
             <span className="font-mono-num font-semibold">{billingMonth}</span>
           </p>
         </div>
-        <Button
-          variant={cameraActive ? "danger" : "primary"}
-          onClick={() => setCameraActive(!cameraActive)}
-        >
-          {cameraActive ? (
-            <>
-              <CameraOff className="h-4 w-4" /> Stop Camera
-            </>
-          ) : (
-            <>
-              <Camera className="h-4 w-4" /> Start Camera Scanner
-            </>
-          )}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            onChange={handleQrImageUpload}
+            className="hidden"
+          />
+          <Button
+            variant="outline"
+            onClick={() => fileInputRef.current?.click()}
+          >
+            <ImageUp className="h-4 w-4" /> Scan QR Image
+          </Button>
+          <Button
+            variant={cameraActive ? "danger" : "primary"}
+            onClick={() => setCameraActive(!cameraActive)}
+          >
+            {cameraActive ? (
+              <>
+                <CameraOff className="h-4 w-4" /> Stop Camera
+              </>
+            ) : (
+              <>
+                <Camera className="h-4 w-4" /> Start Camera Scanner
+              </>
+            )}
+          </Button>
+        </div>
       </div>
 
       {error && (
@@ -358,6 +339,8 @@ export function QrScannerStation({
         </div>
       )}
 
+      <div id="aims-qr-file-temp" className="hidden" />
+
       <div className="grid gap-6 lg:grid-cols-12">
         {/* Left: Scanner & Manual Lookup */}
         <div className="space-y-4 lg:col-span-5">
@@ -365,18 +348,39 @@ export function QrScannerStation({
             <CardHeader>
               <CardTitle>QR Pass Scanner</CardTitle>
               <CardDescription>
-                Scan student QR pass or enter their AIMS token manually
+                Scan via camera, upload a QR PNG, or enter AIMS token manually
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div
-                id="aims-qr-reader"
-                className="overflow-hidden rounded-lg border border-dashed border-[#E2E8F0] bg-[#F8FAFC] min-h-[240px] flex items-center justify-center"
-              >
+              {cameras.length > 1 && (
+                <Select
+                  value={selectedCameraId}
+                  onChange={(e) => {
+                    setSelectedCameraId(e.target.value);
+                    if (cameraActive) {
+                      setCameraActive(false);
+                      setTimeout(() => setCameraActive(true), 150);
+                    }
+                  }}
+                >
+                  {cameras.map((cam) => (
+                    <option key={cam.id} value={cam.id}>
+                      {cam.label}
+                    </option>
+                  ))}
+                </Select>
+              )}
+
+              <div className="relative overflow-hidden rounded-lg border border-dashed border-[#E2E8F0] bg-[#F8FAFC] min-h-[260px]">
+                {/* Empty container exclusively managed by html5-qrcode */}
+                <div id="aims-qr-reader" className="w-full" />
                 {!cameraActive && (
-                  <div className="p-6 text-center text-xs text-[#475569]">
-                    <QrCode className="mx-auto mb-2 h-10 w-10 text-slate-300" />
-                    Click &ldquo;Start Camera Scanner&rdquo; to activate front-desk webcam.
+                  <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center text-xs text-[#475569]">
+                    <QrCode className="mb-2 h-10 w-10 text-slate-300" />
+                    <p>
+                      Click &ldquo;Start Camera Scanner&rdquo; to activate
+                      webcam, or use &ldquo;Scan QR Image&rdquo;.
+                    </p>
                   </div>
                 )}
               </div>
@@ -384,7 +388,7 @@ export function QrScannerStation({
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
-                  lookupStudentByToken(manualToken);
+                  lookupStudentByToken(manualToken, false);
                 }}
                 className="flex gap-2"
               >
