@@ -17,6 +17,7 @@ import {
   formatTime12h,
   getCurrentBillingMonth,
   getDayName,
+  getSriLankaNow,
 } from "@/lib/utils";
 
 export default async function InstituteDashboardPage() {
@@ -34,7 +35,7 @@ export default async function InstituteDashboardPage() {
   }
 
   const billingMonth = getCurrentBillingMonth();
-  const todayDow = new Date().getDay();
+  const todayDow = getSriLankaNow().dayOfWeek;
 
   const [
     { count: classroomCount },

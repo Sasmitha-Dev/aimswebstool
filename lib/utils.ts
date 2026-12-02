@@ -43,10 +43,50 @@ export function getShortDayName(dayOfWeek: number): string {
 }
 
 export function getCurrentBillingMonth(): string {
+  const { year, month } = getSriLankaNow();
+  return `${year}-${month}`;
+}
+
+export function getSriLankaNow(): {
+  year: string;
+  month: string;
+  day: string;
+  dayOfWeek: number;
+  time24: string;
+} {
   const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, "0");
-  return `${y}-${m}`;
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Colombo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    weekday: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false,
+  }).formatToParts(now);
+
+  const get = (type: string) =>
+    parts.find((p) => p.type === type)?.value ?? "";
+  const weekdayMap: Record<string, number> = {
+    Sun: 0,
+    Mon: 1,
+    Tue: 2,
+    Wed: 3,
+    Thu: 4,
+    Fri: 5,
+    Sat: 6,
+  };
+  const hour = get("hour") === "24" ? "00" : get("hour");
+
+  return {
+    year: get("year"),
+    month: get("month"),
+    day: get("day"),
+    dayOfWeek: weekdayMap[get("weekday")] ?? now.getDay(),
+    time24: `${hour}:${get("minute")}:${get("second")}`,
+  };
 }
 
 export function formatBillingMonth(ym: string): string {

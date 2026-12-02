@@ -7,6 +7,7 @@ import {
   formatTime12h,
   getCurrentBillingMonth,
   getDayName,
+  getSriLankaNow,
 } from "@/lib/utils";
 
 const reqSchema = z.object({
@@ -63,9 +64,9 @@ export async function POST(req: Request) {
     const rawMsg = parsed.data.message.trim();
     const q = rawMsg.toLowerCase();
     const billingMonth = getCurrentBillingMonth();
-    const now = new Date();
-    const currentDow = parsed.data.localDay ?? now.getDay();
-    const currentTime = parsed.data.localTime ?? now.toTimeString().slice(0, 8);
+    const lkNow = getSriLankaNow();
+    const currentDow = parsed.data.localDay ?? lkNow.dayOfWeek;
+    const currentTime = parsed.data.localTime ?? lkNow.time24;
 
     // Determine scope
     let instituteId: string | null = null;
