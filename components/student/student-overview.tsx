@@ -71,20 +71,32 @@ export function StudentOverview({
   const router = useRouter();
   const [enrollingId, setEnrollingId] = useState<string | null>(null);
   const [removingId, setRemovingId] = useState<string | null>(null);
-  const [msg, setMsg] = useState<string | null>(null);
+  const [removedIds, setRemovedIds] = useState<Set<string>>(new Set());
+  const [msg, setMsg] = useState<{ type: "ok" | "err"; text: string } | null>(
+    null
+  );
+
+  const visibleEnrolledClasses = enrolledClasses.filter(
+    (ec) => !removedIds.has(ec.enrollmentId)
+  );
 
   async function unenrollFromClass(enrollmentId: string, title: string) {
     setRemovingId(enrollmentId);
     setMsg(null);
-    const supabase = createClient();
-    const { error } = await supabase
-      .from("enrollments")
-      .delete()
-      .eq("id", enrollmentId);
-    if (error) setMsg(error.message);
-    else setMsg(`Removed "${title}" from your enrolled classes.`);
+    const res = await fetch("/api/student/unenroll", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ enrollmentId }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setMsg({ type: "err", text: data.error ?? "Failed to remove class." });
+    } else {
+      setRemovedIds((prev) => new Set(prev).add(enrollmentId));
+      setMsg({ type: "ok", text: `Removed "${title}" from your enrolled classes.` });
+      router.refresh();
+    }
     setRemovingId(null);
-    router.refresh();
   }
 
   async function enrollInClass(cls: AvailableClass) {
@@ -104,8 +116,8 @@ export function StudentOverview({
       status: "active",
     });
 
-    if (error) setMsg(error.message);
-    else setMsg(`Enrolled in ${cls.title} at ${cls.institute_name}.`);
+    if (error) setMsg({ type: "err", text: error.message });
+    else setMsg({ type: "ok", text: `Enrolled in ${cls.title} at ${cls.institute_name}.` });
     setEnrollingId(null);
     router.refresh();
   }
@@ -176,8 +188,14 @@ export function StudentOverview({
       </div>
 
       {msg && (
-        <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2 text-xs text-emerald-700">
-          {msg}
+        <div
+          className={`rounded-lg border px-4 py-2 text-xs ${
+            msg.type === "ok"
+              ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+              : "border-rose-200 bg-rose-50 text-rose-700"
+          }`}
+        >
+          {msg.text}
         </div>
       )}
 
@@ -206,19 +224,21 @@ export function StudentOverview({
         <div className="space-y-6 lg:col-span-7">
           <Card>
             <CardHeader>
-              <CardTitle>My Enrolled Classes ({enrolledClasses.length})</CardTitle>
+              <CardTitle>
+                My Enrolled Classes ({visibleEnrolledClasses.length})
+              </CardTitle>
               <CardDescription>
                 Manage your active enrollments or remove a class from your
                 profile
               </CardDescription>
             </CardHeader>
             <CardContent className="divide-y divide-[#E2E8F0]">
-              {enrolledClasses.length === 0 ? (
+              {visibleEnrolledClasses.length === 0 ? (
                 <p className="py-6 text-center text-xs text-[#475569]">
                   You are not enrolled in any classes yet.
                 </p>
               ) : (
-                enrolledClasses.map((ec) => (
+                visibleEnrolledClasses.map((ec) => (
                   <div
                     key={ec.enrollmentId}
                     className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
