@@ -1,0 +1,595 @@
+"use client";
+
+import React, { useEffect, useRef, useState } from "react";
+import {
+  Camera,
+  CameraOff,
+  CheckCircle2,
+  Clock,
+  CreditCard,
+  QrCode,
+  Search,
+  UserCheck,
+} from "lucide-react";
+import { createClient } from "@/utils/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import {
+  formatCurrency,
+  formatTime12h,
+  getCurrentBillingMonth,
+  getDayName,
+} from "@/lib/utils";
+
+interface ScannedEnrollment {
+  enrollmentId: string;
+  classId: string;
+  title: string;
+  subject: string;
+  monthlyFee: number;
+  dayOfWeek: number;
+  startTime: string;
+  endTime: string;
+  hallName: string;
+  teacherName: string;
+  isFreeCard: boolean;
+  feeStatus: "paid" | "unpaid" | "free_card";
+  receiptNumber?: string;
+  attendanceToday?: "present" | "late" | "absent" | null;
+}
+
+interface ScannedStudentData {
+  studentId: string;
+  fullName: string;
+  email: string;
+  phone: string | null;
+  avatarUrl: string | null;
+  guardianContact: string | null;
+  qrCodeToken: string;
+  enrollments: ScannedEnrollment[];
+}
+
+export function QrScannerStation({
+  instituteId,
+  instituteName,
+  adminId,
+}: {
+  instituteId: string;
+  instituteName: string;
+  adminId: string;
+}) {
+  const [cameraActive, setCameraActive] = useState(false);
+  const [manualToken, setManualToken] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [actionMsg, setActionMsg] = useState<string | null>(null);
+  const [student, setStudent] = useState<ScannedStudentData | null>(null);
+  const scannerRef = useRef<{ stop: () => Promise<void> } | null>(null);
+
+  const billingMonth = getCurrentBillingMonth();
+  const todayDate = new Date().toISOString().slice(0, 10);
+  const todayDow = new Date().getDay();
+
+  async function lookupStudentByToken(token: string) {
+    const cleanToken = token.trim();
+    if (!cleanToken) return;
+    setLoading(true);
+    setError(null);
+    setActionMsg(null);
+
+    const supabase = createClient();
+
+    const { data: studentRow, error: stuErr } = await supabase
+      .from("students")
+      .select("id, qr_code_token, guardian_contact, profiles(full_name, email, phone, avatar_url)")
+      .eq("qr_code_token", cleanToken)
+      .single();
+
+    if (stuErr || !studentRow) {
+      setStudent(null);
+      setError(`No student found with QR token "${cleanToken}".`);
+      setLoading(false);
+      return;
+    }
+
+    const { data: enrollments } = await supabase
+      .from("enrollments")
+      .select(
+        `
+        id,
+        class_id,
+        is_free_card,
+        classes(
+          id,
+          title,
+          subject,
+          monthly_fee,
+          day_of_week,
+          start_time,
+          end_time,
+          profiles(full_name),
+          classrooms(name_or_number)
+        )
+      `
+      )
+      .eq("student_id", studentRow.id)
+      .eq("institute_id", instituteId)
+      .eq("status", "active");
+
+    const { data: fees } = await supabase
+      .from("fee_payments")
+      .select("class_id, status, receipt_number")
+      .eq("student_id", studentRow.id)
+      .eq("institute_id", instituteId)
+      .eq("billing_month", billingMonth);
+
+    const { data: attToday } = await supabase
+      .from("attendance")
+      .select("class_id, status")
+      .eq("student_id", studentRow.id)
+      .eq("institute_id", instituteId)
+      .eq("date", todayDate);
+
+    const profile = studentRow.profiles as {
+      full_name?: string;
+      email?: string;
+      phone?: string | null;
+      avatar_url?: string | null;
+    } | null;
+
+    const mappedEnrollments: ScannedEnrollment[] = (enrollments ?? []).map((e) => {
+      const cls = e.classes as unknown as {
+        id: string;
+        title: string;
+        subject: string;
+        monthly_fee: number;
+        day_of_week: number;
+        start_time: string;
+        end_time: string;
+        profiles?: { full_name?: string } | null;
+        classrooms?: { name_or_number?: string } | null;
+      };
+      const feeRow = (fees ?? []).find((f) => f.class_id === e.class_id);
+      const attRow = (attToday ?? []).find((a) => a.class_id === e.class_id);
+
+      let feeStatus: "paid" | "unpaid" | "free_card" = "unpaid";
+      if (e.is_free_card || feeRow?.status === "free_card") {
+        feeStatus = "free_card";
+      } else if (feeRow?.status === "paid") {
+        feeStatus = "paid";
+      }
+
+      return {
+        enrollmentId: e.id,
+        classId: e.class_id,
+        title: cls.title,
+        subject: cls.subject,
+        monthlyFee: Number(cls.monthly_fee),
+        dayOfWeek: cls.day_of_week,
+        startTime: cls.start_time,
+        endTime: cls.end_time,
+        hallName: cls.classrooms?.name_or_number ?? "Hall TBA",
+        teacherName: cls.profiles?.full_name ?? "Lecturer",
+        isFreeCard: e.is_free_card,
+        feeStatus,
+        receiptNumber: feeRow?.receipt_number,
+        attendanceToday: (attRow?.status as "present" | "late" | "absent") ?? null,
+      };
+    });
+
+    setStudent({
+      studentId: studentRow.id,
+      fullName: profile?.full_name ?? "Student",
+      email: profile?.email ?? "",
+      phone: profile?.phone ?? null,
+      avatarUrl: profile?.avatar_url ?? null,
+      guardianContact: studentRow.guardian_contact,
+      qrCodeToken: studentRow.qr_code_token,
+      enrollments: mappedEnrollments,
+    });
+    setLoading(false);
+  }
+
+  useEffect(() => {
+    if (!cameraActive) return;
+
+    let cancelled = false;
+    async function startCamera() {
+      try {
+        const { Html5Qrcode } = await import("html5-qrcode");
+        if (cancelled) return;
+        const html5Qr = new Html5Qrcode("aims-qr-reader");
+        scannerRef.current = {
+          stop: async () => {
+            if (html5Qr.isScanning) {
+              await html5Qr.stop();
+            }
+          },
+        };
+        await html5Qr.start(
+          { facingMode: "environment" },
+          { fps: 10, qrbox: { width: 220, height: 220 } },
+          (decodedText) => {
+            lookupStudentByToken(decodedText);
+          },
+          () => {}
+        );
+      } catch (err) {
+        setError(
+          err instanceof Error
+            ? `Camera error: ${err.message}`
+            : "Unable to access camera. Use manual QR token lookup."
+        );
+        setCameraActive(false);
+      }
+    }
+
+    startCamera();
+
+    return () => {
+      cancelled = true;
+      scannerRef.current?.stop().catch(() => {});
+    };
+  }, [cameraActive]);
+
+  async function markAttendance(classId: string, status: "present" | "late") {
+    if (!student) return;
+    const supabase = createClient();
+    const { error: attErr } = await supabase.from("attendance").upsert(
+      {
+        student_id: student.studentId,
+        class_id: classId,
+        institute_id: instituteId,
+        date: todayDate,
+        check_in_time: new Date().toISOString(),
+        marked_by: adminId,
+        status,
+      },
+      { onConflict: "student_id,class_id,date" }
+    );
+
+    if (attErr) {
+      setError(attErr.message);
+      return;
+    }
+
+    setActionMsg(`Marked ${status.toUpperCase()} for ${student.fullName}.`);
+    setStudent((prev) =>
+      prev
+        ? {
+            ...prev,
+            enrollments: prev.enrollments.map((en) =>
+              en.classId === classId ? { ...en, attendanceToday: status } : en
+            ),
+          }
+        : null
+    );
+  }
+
+  async function collectMonthlyFee(enrollment: ScannedEnrollment) {
+    if (!student) return;
+    const supabase = createClient();
+    const receipt = `RCP-${billingMonth.replace("-", "")}-${Math.random()
+      .toString(36)
+      .slice(2, 8)
+      .toUpperCase()}`;
+
+    const { error: feeErr } = await supabase.from("fee_payments").upsert(
+      {
+        student_id: student.studentId,
+        class_id: enrollment.classId,
+        institute_id: instituteId,
+        billing_month: billingMonth,
+        amount: enrollment.monthlyFee,
+        status: "paid",
+        receipt_number: receipt,
+        paid_at: new Date().toISOString(),
+      },
+      { onConflict: "student_id,class_id,billing_month" }
+    );
+
+    if (feeErr) {
+      setError(feeErr.message);
+      return;
+    }
+
+    setActionMsg(`Fee collected for ${enrollment.title}. Receipt: ${receipt}`);
+    setStudent((prev) =>
+      prev
+        ? {
+            ...prev,
+            enrollments: prev.enrollments.map((en) =>
+              en.classId === enrollment.classId
+                ? { ...en, feeStatus: "paid", receiptNumber: receipt }
+                : en
+            ),
+          }
+        : null
+    );
+  }
+
+  // Determine active/today's classes vs other classes
+  const nowTime = new Date().toTimeString().slice(0, 8);
+  const todaysClasses =
+    student?.enrollments.filter((e) => e.dayOfWeek === todayDow) ?? [];
+  const activeSlotClass =
+    todaysClasses.find(
+      (e) => e.startTime <= nowTime && e.endTime >= nowTime
+    ) ?? todaysClasses[0] ?? student?.enrollments[0];
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-[#0F172A]">
+            Live QR Attendance & Card Station
+          </h1>
+          <p className="text-xs text-[#475569]">
+            Front-desk scanner for {instituteName} • Billing period:{" "}
+            <span className="font-mono-num font-semibold">{billingMonth}</span>
+          </p>
+        </div>
+        <Button
+          variant={cameraActive ? "danger" : "primary"}
+          onClick={() => setCameraActive(!cameraActive)}
+        >
+          {cameraActive ? (
+            <>
+              <CameraOff className="h-4 w-4" /> Stop Camera
+            </>
+          ) : (
+            <>
+              <Camera className="h-4 w-4" /> Start Camera Scanner
+            </>
+          )}
+        </Button>
+      </div>
+
+      {error && (
+        <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-700">
+          {error}
+        </div>
+      )}
+      {actionMsg && (
+        <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs text-emerald-700">
+          {actionMsg}
+        </div>
+      )}
+
+      <div className="grid gap-6 lg:grid-cols-12">
+        {/* Left: Scanner & Manual Lookup */}
+        <div className="space-y-4 lg:col-span-5">
+          <Card>
+            <CardHeader>
+              <CardTitle>QR Pass Scanner</CardTitle>
+              <CardDescription>
+                Scan student QR pass or enter their AIMS token manually
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div
+                id="aims-qr-reader"
+                className="overflow-hidden rounded-lg border border-dashed border-[#E2E8F0] bg-[#F8FAFC] min-h-[240px] flex items-center justify-center"
+              >
+                {!cameraActive && (
+                  <div className="p-6 text-center text-xs text-[#475569]">
+                    <QrCode className="mx-auto mb-2 h-10 w-10 text-slate-300" />
+                    Click &ldquo;Start Camera Scanner&rdquo; to activate front-desk webcam.
+                  </div>
+                )}
+              </div>
+
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  lookupStudentByToken(manualToken);
+                }}
+                className="flex gap-2"
+              >
+                <div className="relative flex-1">
+                  <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-slate-400" />
+                  <Input
+                    value={manualToken}
+                    onChange={(e) => setManualToken(e.target.value)}
+                    placeholder="AIMS-XXXXXXXXXXXX"
+                    className="pl-8 font-mono-num text-xs"
+                  />
+                </div>
+                <Button type="submit" variant="outline" disabled={loading}>
+                  {loading ? "..." : "Lookup"}
+                </Button>
+              </form>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Right: Instant Student Check-in Card */}
+        <div className="lg:col-span-7">
+          {!student ? (
+            <Card className="h-full flex items-center justify-center p-12 text-center">
+              <div>
+                <UserCheck className="mx-auto h-10 w-10 text-slate-300" />
+                <h2 className="mt-3 text-sm font-semibold text-[#0F172A]">
+                  Awaiting Student QR Scan
+                </h2>
+                <p className="mt-1 text-xs text-[#475569]">
+                  Scanning a student pass displays their profile, active class
+                  check-in, fee card status, and full institute timetable.
+                </p>
+              </div>
+            </Card>
+          ) : (
+            <div className="space-y-4">
+              {/* 1. Student Profile */}
+              <Card>
+                <CardContent className="p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                  <div className="flex items-center gap-3.5">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-full bg-indigo-50 text-sm font-bold text-[#4F46E5]">
+                      {student.fullName.slice(0, 2).toUpperCase()}
+                    </div>
+                    <div>
+                      <h2 className="text-base font-bold text-[#0F172A]">
+                        {student.fullName}
+                      </h2>
+                      <p className="text-xs text-[#475569]">
+                        {student.email}
+                        {student.guardianContact
+                          ? ` • Guardian: ${student.guardianContact}`
+                          : ""}
+                      </p>
+                      <p className="mt-0.5 font-mono-num text-[11px] text-slate-400">
+                        {student.qrCodeToken}
+                      </p>
+                    </div>
+                  </div>
+                  <Badge variant="indigo">
+                    {student.enrollments.length} Enrolled Class(es)
+                  </Badge>
+                </CardContent>
+              </Card>
+
+              {/* 2 & 3. Active Class Check-In + Fee Status */}
+              {activeSlotClass ? (
+                <Card>
+                  <CardHeader>
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <CardTitle>
+                          Active / Priority Class: {activeSlotClass.title}
+                        </CardTitle>
+                        <CardDescription>
+                          {activeSlotClass.subject} •{" "}
+                          {activeSlotClass.teacherName} •{" "}
+                          {activeSlotClass.hallName} (
+                          {getDayName(activeSlotClass.dayOfWeek)}{" "}
+                          {formatTime12h(activeSlotClass.startTime)})
+                        </CardDescription>
+                      </div>
+                      {activeSlotClass.feeStatus === "paid" && (
+                        <Badge variant="emerald">Fee Paid</Badge>
+                      )}
+                      {activeSlotClass.feeStatus === "unpaid" && (
+                        <Badge variant="rose">Fee Unpaid</Badge>
+                      )}
+                      {activeSlotClass.feeStatus === "free_card" && (
+                        <Badge variant="sky">Free Card</Badge>
+                      )}
+                    </div>
+                  </CardHeader>
+                  <CardContent className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        size="sm"
+                        onClick={() =>
+                          markAttendance(activeSlotClass.classId, "present")
+                        }
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        Mark Present
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() =>
+                          markAttendance(activeSlotClass.classId, "late")
+                        }
+                      >
+                        <Clock className="h-3.5 w-3.5" />
+                        Mark Late
+                      </Button>
+                      {activeSlotClass.attendanceToday && (
+                        <Badge variant="emerald">
+                          Today: {activeSlotClass.attendanceToday}
+                        </Badge>
+                      )}
+                    </div>
+
+                    {activeSlotClass.feeStatus === "unpaid" && (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => collectMonthlyFee(activeSlotClass)}
+                      >
+                        <CreditCard className="h-3.5 w-3.5" />
+                        Collect {formatCurrency(activeSlotClass.monthlyFee)}
+                      </Button>
+                    )}
+                  </CardContent>
+                </Card>
+              ) : (
+                <Card>
+                  <CardContent className="p-5 text-xs text-[#475569]">
+                    This student is not currently enrolled in any classes at{" "}
+                    {instituteName}.
+                  </CardContent>
+                </Card>
+              )}
+
+              {/* 4. Complete Student Timetable at this Institute */}
+              <Card>
+                <CardHeader>
+                  <CardTitle>Complete Timetable at {instituteName}</CardTitle>
+                  <CardDescription>
+                    All classes this student attends here with fee & today&apos;s
+                    attendance status
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="divide-y divide-[#E2E8F0]">
+                  {student.enrollments.map((en) => (
+                    <div
+                      key={en.enrollmentId}
+                      className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <div>
+                        <p className="text-sm font-medium text-[#0F172A]">
+                          {en.title}{" "}
+                          <span className="text-xs font-normal text-[#475569]">
+                            ({en.subject})
+                          </span>
+                        </p>
+                        <p className="text-xs text-[#475569]">
+                          {getDayName(en.dayOfWeek)} •{" "}
+                          <span className="font-mono-num">
+                            {formatTime12h(en.startTime)} –{" "}
+                            {formatTime12h(en.endTime)}
+                          </span>{" "}
+                          • {en.hallName}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {en.feeStatus === "paid" && (
+                          <Badge variant="emerald">Paid</Badge>
+                        )}
+                        {en.feeStatus === "unpaid" && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => collectMonthlyFee(en)}
+                          >
+                            Pay {formatCurrency(en.monthlyFee)}
+                          </Button>
+                        )}
+                        {en.feeStatus === "free_card" && (
+                          <Badge variant="sky">Free Card</Badge>
+                        )}
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => markAttendance(en.classId, "present")}
+                        >
+                          {en.attendanceToday ? `✓ ${en.attendanceToday}` : "Check in"}
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </CardContent>
+              </Card>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

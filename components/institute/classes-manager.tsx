@@ -1,0 +1,386 @@
+"use client";
+
+import React, { useState } from "react";
+import { useRouter } from "next/navigation";
+import { Plus, UserPlus } from "lucide-react";
+import { createClient } from "@/utils/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input, Select } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { DataTable, type Column } from "@/components/ui/data-table";
+import { formatCurrency, formatTime12h, getDayName } from "@/lib/utils";
+import type { Classroom } from "@/lib/types";
+
+interface ClassRow {
+  id: string;
+  title: string;
+  subject: string;
+  monthly_fee: number;
+  day_of_week: number;
+  start_time: string;
+  end_time: string;
+  teacher_name: string;
+  hall_name: string;
+  enrolled_count: number;
+}
+
+interface TeacherOption {
+  id: string;
+  full_name: string;
+  email: string;
+}
+
+export function ClassesManager({
+  instituteId,
+  classes,
+  teachers,
+  classrooms,
+}: {
+  instituteId: string;
+  classes: ClassRow[];
+  teachers: TeacherOption[];
+  classrooms: Classroom[];
+}) {
+  const router = useRouter();
+  const [title, setTitle] = useState("");
+  const [subject, setSubject] = useState("");
+  const [teacherId, setTeacherId] = useState(teachers[0]?.id ?? "");
+  const [classroomId, setClassroomId] = useState(classrooms[0]?.id ?? "");
+  const [monthlyFee, setMonthlyFee] = useState("2500");
+  const [dayOfWeek, setDayOfWeek] = useState("6");
+  const [startTime, setStartTime] = useState("08:30");
+  const [endTime, setEndTime] = useState("10:30");
+  const [creating, setCreating] = useState(false);
+
+  // Student enrollment form
+  const [enrollClassId, setEnrollClassId] = useState(classes[0]?.id ?? "");
+  const [studentIdentifier, setStudentIdentifier] = useState("");
+  const [enrolling, setEnrolling] = useState(false);
+  const [msg, setMsg] = useState<{ type: "ok" | "err"; text: string } | null>(
+    null
+  );
+
+  async function handleCreateClass(e: React.FormEvent) {
+    e.preventDefault();
+    setMsg(null);
+    if (!teacherId) {
+      setMsg({
+        type: "err",
+        text: "Approve or invite a teacher first before opening a class.",
+      });
+      return;
+    }
+    setCreating(true);
+    const supabase = createClient();
+
+    const { error } = await supabase.from("classes").insert({
+      institute_id: instituteId,
+      teacher_id: teacherId,
+      classroom_id: classroomId || null,
+      title: title.trim(),
+      subject: subject.trim(),
+      monthly_fee: Number(monthlyFee),
+      day_of_week: Number(dayOfWeek),
+      start_time: `${startTime}:00`,
+      end_time: `${endTime}:00`,
+      is_active: true,
+    });
+
+    if (error) {
+      setMsg({ type: "err", text: error.message });
+    } else {
+      setMsg({ type: "ok", text: `Class "${title}" opened successfully.` });
+      setTitle("");
+      setSubject("");
+      router.refresh();
+    }
+    setCreating(false);
+  }
+
+  async function handleEnrollStudent(e: React.FormEvent) {
+    e.preventDefault();
+    setMsg(null);
+    if (!enrollClassId || !studentIdentifier.trim()) return;
+    setEnrolling(true);
+
+    const res = await fetch("/api/institute/enroll", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        instituteId,
+        classId: enrollClassId,
+        identifier: studentIdentifier.trim(),
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setMsg({ type: "err", text: data.error ?? "Enrollment failed" });
+    } else {
+      setMsg({
+        type: "ok",
+        text: `Enrolled ${data.studentName} into selected class.`,
+      });
+      setStudentIdentifier("");
+      router.refresh();
+    }
+    setEnrolling(false);
+  }
+
+  const columns: Column<ClassRow>[] = [
+    {
+      key: "title",
+      header: "Class",
+      sortable: true,
+      sortValue: (r) => r.title,
+      render: (r) => (
+        <div>
+          <p className="font-medium text-[#0F172A]">{r.title}</p>
+          <p className="text-xs text-[#475569]">{r.subject}</p>
+        </div>
+      ),
+    },
+    {
+      key: "teacher",
+      header: "Teacher",
+      sortable: true,
+      sortValue: (r) => r.teacher_name,
+      render: (r) => <span className="text-xs">{r.teacher_name}</span>,
+    },
+    {
+      key: "schedule",
+      header: "Schedule & Hall",
+      render: (r) => (
+        <div className="text-xs">
+          <p className="font-medium text-[#0F172A]">
+            {getDayName(r.day_of_week)} •{" "}
+            <span className="font-mono-num">
+              {formatTime12h(r.start_time)}–{formatTime12h(r.end_time)}
+            </span>
+          </p>
+          <p className="text-[#475569]">{r.hall_name}</p>
+        </div>
+      ),
+    },
+    {
+      key: "fee",
+      header: "Monthly Fee",
+      sortable: true,
+      sortValue: (r) => r.monthly_fee,
+      render: (r) => (
+        <span className="font-mono-num text-xs font-medium">
+          {formatCurrency(r.monthly_fee)}
+        </span>
+      ),
+    },
+    {
+      key: "enrolled",
+      header: "Enrolled",
+      sortable: true,
+      sortValue: (r) => r.enrolled_count,
+      render: (r) => <Badge variant="indigo">{r.enrolled_count} students</Badge>,
+    },
+  ];
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight text-[#0F172A]">
+          Classes & Student Enrollment
+        </h1>
+        <p className="text-xs text-[#475569]">
+          Open new tuition classes, assign classrooms, and enroll students by
+          email or QR token.
+        </p>
+      </div>
+
+      {msg && (
+        <div
+          className={`rounded-lg border px-4 py-2.5 text-xs ${
+            msg.type === "ok"
+              ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+              : "border-rose-200 bg-rose-50 text-rose-700"
+          }`}
+        >
+          {msg.text}
+        </div>
+      )}
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle>Open New Class</CardTitle>
+            <CardDescription>
+              Schedule a recurring weekly class or seminar
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleCreateClass} className="space-y-3.5">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-medium">Title</label>
+                  <Input
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    placeholder="2026 A/L Physics Theory"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium">Subject</label>
+                  <Input
+                    value={subject}
+                    onChange={(e) => setSubject(e.target.value)}
+                    placeholder="Physics"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-medium">Teacher</label>
+                  <Select
+                    value={teacherId}
+                    onChange={(e) => setTeacherId(e.target.value)}
+                  >
+                    {teachers.length === 0 ? (
+                      <option value="">No active teachers</option>
+                    ) : (
+                      teachers.map((t) => (
+                        <option key={t.id} value={t.id}>
+                          {t.full_name}
+                        </option>
+                      ))
+                    )}
+                  </Select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium">Classroom</label>
+                  <Select
+                    value={classroomId}
+                    onChange={(e) => setClassroomId(e.target.value)}
+                  >
+                    {classrooms.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name_or_number} (Cap {c.max_capacity})
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-4">
+                <div>
+                  <label className="mb-1 block text-xs font-medium">Day</label>
+                  <Select
+                    value={dayOfWeek}
+                    onChange={(e) => setDayOfWeek(e.target.value)}
+                  >
+                    {[0, 1, 2, 3, 4, 5, 6].map((d) => (
+                      <option key={d} value={d}>
+                        {getDayName(d)}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium">Start</label>
+                  <Input
+                    type="time"
+                    value={startTime}
+                    onChange={(e) => setStartTime(e.target.value)}
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium">End</label>
+                  <Input
+                    type="time"
+                    value={endTime}
+                    onChange={(e) => setEndTime(e.target.value)}
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium">Fee (LKR)</label>
+                  <Input
+                    type="number"
+                    min={0}
+                    value={monthlyFee}
+                    onChange={(e) => setMonthlyFee(e.target.value)}
+                    required
+                  />
+                </div>
+              </div>
+
+              <Button type="submit" disabled={creating}>
+                <Plus className="h-4 w-4" />
+                {creating ? "Creating..." : "Open Class"}
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Enroll Student in Class</CardTitle>
+            <CardDescription>
+              Enter a registered student&apos;s email or AIMS QR token
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleEnrollStudent} className="space-y-3.5">
+              <div>
+                <label className="mb-1 block text-xs font-medium">
+                  Select Class
+                </label>
+                <Select
+                  value={enrollClassId}
+                  onChange={(e) => setEnrollClassId(e.target.value)}
+                >
+                  {classes.length === 0 ? (
+                    <option value="">Open a class first</option>
+                  ) : (
+                    classes.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.title} ({getDayName(c.day_of_week)})
+                      </option>
+                    ))
+                  )}
+                </Select>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium">
+                  Student Email or QR Token
+                </label>
+                <Input
+                  value={studentIdentifier}
+                  onChange={(e) => setStudentIdentifier(e.target.value)}
+                  placeholder="student@domain.com or AIMS-..."
+                  required
+                />
+              </div>
+              <Button type="submit" variant="secondary" disabled={enrolling}>
+                <UserPlus className="h-4 w-4" />
+                {enrolling ? "Enrolling..." : "Enroll Student"}
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+      </div>
+
+      <DataTable
+        data={classes}
+        columns={columns}
+        searchPlaceholder="Filter classes or teachers..."
+        searchFilter={(r, q) =>
+          r.title.toLowerCase().includes(q) ||
+          r.subject.toLowerCase().includes(q) ||
+          r.teacher_name.toLowerCase().includes(q)
+        }
+        emptyMessage="No classes opened yet."
+      />
+    </div>
+  );
+}
