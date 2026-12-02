@@ -62,10 +62,16 @@ export function AimsChatter({ role }: { role: UserRole }) {
     setLoading(true);
 
     try {
+      const now = new Date();
+      const localDay = now.getDay();
+      const localTime = `${String(now.getHours()).padStart(2, "0")}:${String(
+        now.getMinutes()
+      ).padStart(2, "0")}:${String(now.getSeconds()).padStart(2, "0")}`;
+
       const res = await fetch("/api/chatter", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: clean }),
+        body: JSON.stringify({ message: clean, localDay, localTime }),
       });
       const data = await res.json();
       setMessages((prev) => [

@@ -11,6 +11,8 @@ import {
 
 const reqSchema = z.object({
   message: z.string().min(1).max(500),
+  localDay: z.number().int().min(0).max(6).optional(),
+  localTime: z.string().regex(/^\d{2}:\d{2}:\d{2}$/).optional(),
 });
 
 interface ChatterLink {
@@ -62,8 +64,8 @@ export async function POST(req: Request) {
     const q = rawMsg.toLowerCase();
     const billingMonth = getCurrentBillingMonth();
     const now = new Date();
-    const currentDow = now.getDay();
-    const currentTime = now.toTimeString().slice(0, 8);
+    const currentDow = parsed.data.localDay ?? now.getDay();
+    const currentTime = parsed.data.localTime ?? now.toTimeString().slice(0, 8);
 
     // Determine scope
     let instituteId: string | null = null;
