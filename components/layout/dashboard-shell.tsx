@@ -20,6 +20,7 @@ import {
   QrCode,
   ScanLine,
   School,
+  UserCheck,
   Users,
   X,
 } from "lucide-react";
@@ -40,6 +41,7 @@ const navByRole: Record<UserRole, NavLinkItem[]> = {
     { label: "Overview", href: "/dashboard/institute", icon: LayoutDashboard },
     { label: "QR Station", href: "/dashboard/institute/scanner", icon: ScanLine },
     { label: "Classes & Enrollment", href: "/dashboard/institute/classes", icon: GraduationCap },
+    { label: "Students & Progress", href: "/dashboard/institute/students", icon: UserCheck },
     { label: "Classrooms & Halls", href: "/dashboard/institute/classrooms", icon: Building2 },
     { label: "Teachers & Notices", href: "/dashboard/institute/teachers", icon: Users },
     { label: "Monthly Reports", href: "/dashboard/institute/reports", icon: FileBarChart },
@@ -47,6 +49,7 @@ const navByRole: Record<UserRole, NavLinkItem[]> = {
   teacher: [
     { label: "Workspace", href: "/dashboard/teacher", icon: LayoutDashboard },
     { label: "Classes & Free Cards", href: "/dashboard/teacher/classes", icon: GraduationCap },
+    { label: "Students & Progress", href: "/dashboard/teacher/students", icon: UserCheck },
     { label: "Hall Booking", href: "/dashboard/teacher/halls", icon: Calendar },
     { label: "Exams & Results", href: "/dashboard/teacher/exams", icon: ClipboardCheck },
     { label: "Notices & Notes", href: "/dashboard/teacher/notices", icon: MessageSquare },
