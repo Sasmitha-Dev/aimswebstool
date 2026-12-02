@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { School } from "lucide-react";
+import { ThemeToggle } from "@/components/theme-provider";
 
 export function PublicNavbar() {
   return (
@@ -27,6 +28,7 @@ export function PublicNavbar() {
         </nav>
 
         <div className="flex items-center gap-2.5">
+          <ThemeToggle />
           <Link
             href="/login"
             className="rounded-lg px-3.5 py-2 text-sm font-medium text-[#475569] hover:bg-slate-100 hover:text-[#0F172A] transition-colors"

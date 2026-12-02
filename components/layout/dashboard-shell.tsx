@@ -27,6 +27,7 @@ import {
 import { createClient } from "@/utils/supabase/client";
 import { Badge } from "@/components/ui/badge";
 import { CommandPalette, type CommandItem } from "@/components/ui/command-palette";
+import { ThemeToggle } from "@/components/theme-provider";
 import { cn } from "@/lib/utils";
 import type { UserRole } from "@/lib/types";
 
@@ -277,13 +278,14 @@ export function DashboardShell({
             </button>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5">
             <Link
               href="/courses"
               className="hidden text-xs font-medium text-[#475569] hover:text-[#0F172A] sm:inline-block"
             >
               Browse Courses
             </Link>
+            <ThemeToggle />
             <Badge variant={roleLabels[role].variant}>
               {roleLabels[role].label}
             </Badge>

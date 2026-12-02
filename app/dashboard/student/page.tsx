@@ -13,6 +13,7 @@ export default async function StudentDashboardPage() {
     { data: enrollments },
     { data: payments },
     { data: allClasses },
+    { data: allInstitutes },
     { data: reminders },
     { data: notices },
   ] = await Promise.all([
@@ -40,6 +41,10 @@ export default async function StudentDashboardPage() {
       )
       .eq("is_active", true)
       .order("title"),
+    supabase
+      .from("institutes")
+      .select("id, name, slug, address, contact_info")
+      .order("name"),
     supabase
       .from("class_reminders")
       .select("id, message, created_at")
@@ -108,6 +113,16 @@ export default async function StudentDashboardPage() {
     };
   });
 
+  const institutesList = (allInstitutes ?? []).map((inst) => ({
+    id: inst.id,
+    name: inst.name,
+    slug: inst.slug,
+    address: inst.address,
+    contact_info: inst.contact_info,
+    classCount: (allClasses ?? []).filter((c) => c.institute_id === inst.id)
+      .length,
+  }));
+
   return (
     <StudentOverview
       studentId={userId}
@@ -117,6 +132,7 @@ export default async function StudentDashboardPage() {
       unpaidCount={unpaidCount}
       enrolledClasses={enrolledClasses}
       availableClasses={availableClasses}
+      institutes={institutesList}
       reminders={reminders ?? []}
       notices={mappedNotices}
     />

@@ -1,13 +1,25 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Bell, BookOpen, Calendar, CreditCard, Plus, QrCode, Trash2 } from "lucide-react";
+import {
+  Bell,
+  BookOpen,
+  Building2,
+  Calendar,
+  CreditCard,
+  MapPin,
+  Plus,
+  QrCode,
+  Search,
+  Trash2,
+} from "lucide-react";
 import { createClient } from "@/utils/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Input, Select } from "@/components/ui/input";
 import { formatCurrency, formatTime12h, getDayName } from "@/lib/utils";
 
 interface AvailableClass {
@@ -20,6 +32,15 @@ interface AvailableClass {
   day_of_week: number;
   start_time: string;
   monthly_fee: number;
+}
+
+interface InstituteCardItem {
+  id: string;
+  name: string;
+  slug: string;
+  address: string | null;
+  contact_info: string | null;
+  classCount: number;
 }
 
 interface ReminderRow {
@@ -55,6 +76,7 @@ export function StudentOverview({
   unpaidCount,
   enrolledClasses,
   availableClasses,
+  institutes,
   reminders,
   notices,
 }: {
@@ -65,6 +87,7 @@ export function StudentOverview({
   unpaidCount: number;
   enrolledClasses: EnrolledClassItem[];
   availableClasses: AvailableClass[];
+  institutes: InstituteCardItem[];
   reminders: ReminderRow[];
   notices: NoticeRow[];
 }) {
@@ -72,6 +95,9 @@ export function StudentOverview({
   const [enrollingId, setEnrollingId] = useState<string | null>(null);
   const [removingId, setRemovingId] = useState<string | null>(null);
   const [removedIds, setRemovedIds] = useState<Set<string>>(new Set());
+  const [discoverTab, setDiscoverTab] = useState<"classes" | "institutes">("classes");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [instituteFilter, setInstituteFilter] = useState<string>("all");
   const [msg, setMsg] = useState<{ type: "ok" | "err"; text: string } | null>(
     null
   );
@@ -79,6 +105,32 @@ export function StudentOverview({
   const visibleEnrolledClasses = enrolledClasses.filter(
     (ec) => !removedIds.has(ec.enrollmentId)
   );
+
+  const filteredClasses = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return availableClasses.filter((cls) => {
+      if (instituteFilter !== "all" && cls.institute_id !== instituteFilter) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        cls.title.toLowerCase().includes(q) ||
+        cls.subject.toLowerCase().includes(q) ||
+        cls.teacher_name.toLowerCase().includes(q) ||
+        cls.institute_name.toLowerCase().includes(q)
+      );
+    });
+  }, [availableClasses, searchQuery, instituteFilter]);
+
+  const filteredInstitutes = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return institutes;
+    return institutes.filter(
+      (inst) =>
+        inst.name.toLowerCase().includes(q) ||
+        (inst.address?.toLowerCase().includes(q) ?? false)
+    );
+  }, [institutes, searchQuery]);
 
   async function unenrollFromClass(enrollmentId: string, title: string) {
     setRemovingId(enrollmentId);
@@ -104,7 +156,6 @@ export function StudentOverview({
     setMsg(null);
     const supabase = createClient();
 
-    // Ensure student row exists before enrolling
     await supabase
       .from("students")
       .upsert({ id: studentId }, { onConflict: "id", ignoreDuplicates: true });
@@ -124,6 +175,7 @@ export function StudentOverview({
 
   return (
     <div className="space-y-6">
+      {/* Header & Quick Actions */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-[#0F172A]">
@@ -136,15 +188,32 @@ export function StudentOverview({
             </span>
           </p>
         </div>
-        <Link
-          href="/dashboard/student/qr-pass"
-          className="inline-flex h-9 items-center gap-2 rounded-lg bg-[#4F46E5] px-4 text-sm font-medium text-white hover:bg-[#4338CA]"
-        >
-          <QrCode className="h-4 w-4" />
-          Open My QR Pass
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/dashboard/student/timetable"
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-3.5 text-xs font-medium text-[#0F172A] hover:bg-slate-50"
+          >
+            <Calendar className="h-3.5 w-3.5 text-[#4F46E5]" />
+            Timetable
+          </Link>
+          <Link
+            href="/dashboard/student/fees"
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-3.5 text-xs font-medium text-[#0F172A] hover:bg-slate-50"
+          >
+            <CreditCard className="h-3.5 w-3.5 text-[#4F46E5]" />
+            Fees & Receipts
+          </Link>
+          <Link
+            href="/dashboard/student/qr-pass"
+            className="inline-flex h-9 items-center gap-2 rounded-lg bg-[#4F46E5] px-4 text-xs font-medium text-white hover:bg-[#4338CA]"
+          >
+            <QrCode className="h-4 w-4" />
+            My QR Pass
+          </Link>
+        </div>
       </div>
 
+      {/* KPI Strip */}
       <div className="grid gap-4 sm:grid-cols-3">
         <Card>
           <CardContent className="p-5">
@@ -165,7 +234,7 @@ export function StudentOverview({
               <span className="text-xs font-medium text-[#475569]">
                 Institutes Attended
               </span>
-              <Calendar className="h-4 w-4 text-slate-400" />
+              <Building2 className="h-4 w-4 text-slate-400" />
             </div>
             <p className="mt-2 font-mono-num text-2xl font-bold text-[#0F172A]">
               {instituteCount}
@@ -189,7 +258,7 @@ export function StudentOverview({
 
       {msg && (
         <div
-          className={`rounded-lg border px-4 py-2 text-xs ${
+          className={`rounded-lg border px-4 py-2.5 text-xs ${
             msg.type === "ok"
               ? "border-emerald-200 bg-emerald-50 text-emerald-700"
               : "border-rose-200 bg-rose-50 text-rose-700"
@@ -222,6 +291,7 @@ export function StudentOverview({
 
       <div className="grid gap-6 lg:grid-cols-12">
         <div className="space-y-6 lg:col-span-7">
+          {/* Enrolled Classes */}
           <Card>
             <CardHeader>
               <CardTitle>
@@ -235,7 +305,8 @@ export function StudentOverview({
             <CardContent className="divide-y divide-[#E2E8F0]">
               {visibleEnrolledClasses.length === 0 ? (
                 <p className="py-6 text-center text-xs text-[#475569]">
-                  You are not enrolled in any classes yet.
+                  You are not enrolled in any classes yet. Search below to join
+                  an institute or class.
                 </p>
               ) : (
                 visibleEnrolledClasses.map((ec) => (
@@ -251,7 +322,7 @@ export function StudentOverview({
                         <Badge variant="indigo">{ec.instituteName}</Badge>
                       </div>
                       <p className="mt-0.5 text-xs text-[#475569]">
-                        {ec.subject} • {ec.teacherName} •{" "}
+                        {ec.subject} • Teacher: {ec.teacherName} •{" "}
                         {getDayName(ec.dayOfWeek)}{" "}
                         <span className="font-mono-num">
                           {formatTime12h(ec.startTime)}
@@ -276,62 +347,175 @@ export function StudentOverview({
             </CardContent>
           </Card>
 
+          {/* Search & Find Institutes / Classes */}
           <Card>
             <CardHeader>
-              <CardTitle>Discover & Enroll in Classes</CardTitle>
-              <CardDescription>
-                Join classes from any teacher or institute on AIMS using your
-                single student account
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="divide-y divide-[#E2E8F0]">
-            {availableClasses.length === 0 ? (
-              <p className="py-6 text-center text-xs text-[#475569]">
-                No new classes available to enroll right now.
-              </p>
-            ) : (
-              availableClasses.map((cls) => (
-                <div
-                  key={cls.id}
-                  className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
-                >
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <p className="text-sm font-semibold text-[#0F172A]">
-                        {cls.title}
-                      </p>
-                      <Badge variant="neutral">{cls.institute_name}</Badge>
-                    </div>
-                    <p className="mt-0.5 text-xs text-[#475569]">
-                      {cls.subject} • {cls.teacher_name} •{" "}
-                      {getDayName(cls.day_of_week)}{" "}
-                      <span className="font-mono-num">
-                        {formatTime12h(cls.start_time)}
-                      </span>
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono-num text-xs font-medium text-[#0F172A]">
-                      {formatCurrency(cls.monthly_fee)}
-                    </span>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => enrollInClass(cls)}
-                      disabled={enrollingId === cls.id}
-                    >
-                      <Plus className="h-3.5 w-3.5" />
-                      {enrollingId === cls.id ? "..." : "Enroll"}
-                    </Button>
-                  </div>
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <CardTitle>Find Institutes & Classes to Enroll</CardTitle>
+                  <CardDescription>
+                    Search across all academies, subjects, and teachers
+                  </CardDescription>
                 </div>
-              ))
-            )}
-          </CardContent>
-        </Card>
+                <div className="inline-flex rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-0.5 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setDiscoverTab("classes")}
+                    className={`rounded-md px-3 py-1 font-medium transition-colors cursor-pointer ${
+                      discoverTab === "classes"
+                        ? "bg-white text-[#0F172A] shadow-xs"
+                        : "text-[#475569] hover:text-[#0F172A]"
+                    }`}
+                  >
+                    Find Classes ({filteredClasses.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDiscoverTab("institutes")}
+                    className={`rounded-md px-3 py-1 font-medium transition-colors cursor-pointer ${
+                      discoverTab === "institutes"
+                        ? "bg-white text-[#0F172A] shadow-xs"
+                        : "text-[#475569] hover:text-[#0F172A]"
+                    }`}
+                  >
+                    Find Institutes ({filteredInstitutes.length})
+                  </button>
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <div className="relative flex-1">
+                  <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-slate-400" />
+                  <Input
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder={
+                      discoverTab === "classes"
+                        ? "Search class, subject, teacher, or institute..."
+                        : "Search institute name or city..."
+                    }
+                    className="pl-8"
+                  />
+                </div>
+                {discoverTab === "classes" && (
+                  <Select
+                    value={instituteFilter}
+                    onChange={(e) => setInstituteFilter(e.target.value)}
+                    className="sm:w-52"
+                  >
+                    <option value="all">All Institutes</option>
+                    {institutes.map((inst) => (
+                      <option key={inst.id} value={inst.id}>
+                        {inst.name}
+                      </option>
+                    ))}
+                  </Select>
+                )}
+              </div>
+
+              {discoverTab === "classes" ? (
+                <div className="divide-y divide-[#E2E8F0]">
+                  {filteredClasses.length === 0 ? (
+                    <p className="py-6 text-center text-xs text-[#475569]">
+                      No matching classes found. Try clearing your search filter.
+                    </p>
+                  ) : (
+                    filteredClasses.map((cls) => (
+                      <div
+                        key={cls.id}
+                        className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
+                      >
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <p className="text-sm font-semibold text-[#0F172A]">
+                              {cls.title}
+                            </p>
+                            <Badge variant="neutral">{cls.institute_name}</Badge>
+                          </div>
+                          <p className="mt-0.5 text-xs text-[#475569]">
+                            {cls.subject} • Teacher: {cls.teacher_name} •{" "}
+                            {getDayName(cls.day_of_week)}{" "}
+                            <span className="font-mono-num">
+                              {formatTime12h(cls.start_time)}
+                            </span>
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono-num text-xs font-medium text-[#0F172A]">
+                            {formatCurrency(cls.monthly_fee)}
+                          </span>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => enrollInClass(cls)}
+                            disabled={enrollingId === cls.id}
+                          >
+                            <Plus className="h-3.5 w-3.5" />
+                            {enrollingId === cls.id ? "..." : "Enroll"}
+                          </Button>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              ) : (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {filteredInstitutes.length === 0 ? (
+                    <p className="col-span-2 py-6 text-center text-xs text-[#475569]">
+                      No institutes matched your search.
+                    </p>
+                  ) : (
+                    filteredInstitutes.map((inst) => (
+                      <div
+                        key={inst.id}
+                        className="flex flex-col justify-between rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3.5"
+                      >
+                        <div>
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="text-sm font-semibold text-[#0F172A]">
+                              {inst.name}
+                            </p>
+                            <Badge variant="indigo">
+                              {inst.classCount} classes
+                            </Badge>
+                          </div>
+                          {inst.address && (
+                            <p className="mt-1.5 flex items-center gap-1 text-xs text-[#475569]">
+                              <MapPin className="h-3 w-3 shrink-0" />
+                              <span className="truncate">{inst.address}</span>
+                            </p>
+                          )}
+                        </div>
+                        <div className="mt-3 flex items-center justify-between gap-2">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => {
+                              setInstituteFilter(inst.id);
+                              setDiscoverTab("classes");
+                            }}
+                          >
+                            View Classes
+                          </Button>
+                          <Link
+                            href={`/institutes/${inst.slug}`}
+                            className="text-xs font-medium text-[#4F46E5] hover:underline"
+                          >
+                            Public Page
+                          </Link>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
+            </CardContent>
+          </Card>
         </div>
 
-        <Card className="lg:col-span-5">
+        {/* Right: Notices */}
+        <Card className="lg:col-span-5 h-fit">
           <CardHeader>
             <CardTitle>Class & Institute Notices</CardTitle>
             <CardDescription>Updates from your teachers</CardDescription>
