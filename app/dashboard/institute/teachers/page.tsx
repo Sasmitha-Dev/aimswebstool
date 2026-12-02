@@ -39,17 +39,20 @@ export default async function InstituteTeachersPage() {
         .order("created_at", { ascending: false }),
     ]);
 
-  let affiliations = affRes.data;
+  let affiliations: Array<{
+    id: string;
+    teacher_id: string;
+    status: string;
+    profiles: unknown;
+  }> | null = affRes.data;
+
   if (affRes.error) {
     const fallback = await supabase
       .from("institute_teachers")
       .select("id, teacher_id, status, profiles(full_name, email, phone)")
       .eq("institute_id", institute.id)
       .order("joined_at", { ascending: false });
-    affiliations = (fallback.data ?? []).map((row) => ({
-      ...row,
-      profiles: row.profiles ? { ...row.profiles, subject: null } : null,
-    }));
+    affiliations = fallback.data;
   }
 
   const mappedAffiliations = (affiliations ?? []).map((a) => {
