@@ -104,6 +104,9 @@ export function StudentOverview({
     "classes"
   );
   const [searchQuery, setSearchQuery] = useState("");
+  const [levelFilter, setLevelFilter] = useState<string>("all");
+  const [yearFilter, setYearFilter] = useState<string>("all");
+  const [subjectFilter, setSubjectFilter] = useState<string>("all");
   const [instituteFilter, setInstituteFilter] = useState<string>("all");
   const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
   const [kpiSlide, setKpiSlide] = useState(0);
@@ -144,10 +147,36 @@ export function StudentOverview({
     (ec) => !removedIds.has(ec.enrollmentId)
   );
 
+  const availableYears = useMemo(() => {
+    const set = new Set<string>(["2026", "2027", "2028"]);
+    for (const c of availableClasses) {
+      const m = c.title.match(/\b(20\d{2})\b/);
+      if (m) set.add(m[1]);
+    }
+    return Array.from(set).sort();
+  }, [availableClasses]);
+
+  const availableSubjects = useMemo(() => {
+    return Array.from(new Set(availableClasses.map((c) => c.subject))).sort();
+  }, [availableClasses]);
+
   const filteredClasses = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return availableClasses.filter((cls) => {
       if (instituteFilter !== "all" && cls.institute_id !== instituteFilter) {
+        return false;
+      }
+      if (levelFilter !== "all") {
+        const text = `${cls.title} ${cls.subject}`.toUpperCase();
+        if (levelFilter === "AL" && !/\bA\/?L\b|A-L|ADVANCED/.test(text))
+          return false;
+        if (levelFilter === "OL" && !/\bO\/?L\b|O-L|ORDINARY/.test(text))
+          return false;
+      }
+      if (yearFilter !== "all" && !cls.title.includes(yearFilter)) {
+        return false;
+      }
+      if (subjectFilter !== "all" && cls.subject !== subjectFilter) {
         return false;
       }
       if (!q) return true;
@@ -158,7 +187,14 @@ export function StudentOverview({
         cls.institute_name.toLowerCase().includes(q)
       );
     });
-  }, [availableClasses, searchQuery, instituteFilter]);
+  }, [
+    availableClasses,
+    searchQuery,
+    instituteFilter,
+    levelFilter,
+    yearFilter,
+    subjectFilter,
+  ]);
 
   const filteredInstitutes = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -513,8 +549,8 @@ export function StudentOverview({
               </div>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="flex flex-col gap-2 sm:flex-row">
-                <div className="relative flex-1">
+              <div className="space-y-2.5">
+                <div className="relative">
                   <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-slate-400" />
                   <Input
                     value={searchQuery}
@@ -528,18 +564,49 @@ export function StudentOverview({
                   />
                 </div>
                 {discoverTab === "classes" && (
-                  <Select
-                    value={instituteFilter}
-                    onChange={(e) => setInstituteFilter(e.target.value)}
-                    className="sm:w-52"
-                  >
-                    <option value="all">All Institutes</option>
-                    {institutes.map((inst) => (
-                      <option key={inst.id} value={inst.id}>
-                        {inst.name}
-                      </option>
-                    ))}
-                  </Select>
+                  <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                    <Select
+                      value={levelFilter}
+                      onChange={(e) => setLevelFilter(e.target.value)}
+                    >
+                      <option value="all">All Levels (AL / OL)</option>
+                      <option value="AL">A/L</option>
+                      <option value="OL">O/L</option>
+                    </Select>
+                    <Select
+                      value={yearFilter}
+                      onChange={(e) => setYearFilter(e.target.value)}
+                    >
+                      <option value="all">All Exam Years</option>
+                      {availableYears.map((y) => (
+                        <option key={y} value={y}>
+                          {y}
+                        </option>
+                      ))}
+                    </Select>
+                    <Select
+                      value={subjectFilter}
+                      onChange={(e) => setSubjectFilter(e.target.value)}
+                    >
+                      <option value="all">All Subjects</option>
+                      {availableSubjects.map((sub) => (
+                        <option key={sub} value={sub}>
+                          {sub}
+                        </option>
+                      ))}
+                    </Select>
+                    <Select
+                      value={instituteFilter}
+                      onChange={(e) => setInstituteFilter(e.target.value)}
+                    >
+                      <option value="all">All Institutes</option>
+                      {institutes.map((inst) => (
+                        <option key={inst.id} value={inst.id}>
+                          {inst.name}
+                        </option>
+                      ))}
+                    </Select>
+                  </div>
                 )}
               </div>
 

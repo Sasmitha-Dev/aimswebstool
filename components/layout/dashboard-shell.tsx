@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  BookOpen,
   Building2,
   Calendar,
   ChevronLeft,
@@ -73,6 +74,7 @@ const navByRole: Record<UserRole, NavLinkItem[]> = {
   ],
   student: [
     { label: "Overview", href: "/dashboard/student", icon: LayoutDashboard },
+    { label: "Classes", href: "/dashboard/student/classes", icon: BookOpen },
     { label: "My QR Pass", href: "/dashboard/student/qr-pass", icon: QrCode },
     { label: "Timetable & Reminders", href: "/dashboard/student/timetable", icon: Calendar },
     { label: "Events", href: "/dashboard/student/events", icon: Megaphone },
@@ -320,13 +322,13 @@ export function DashboardShell({
             >
               Browse Courses
             </Link>
-            <NotificationBell />
             <div className="hidden sm:inline-flex">
               <ThemeToggle />
             </div>
             <Badge variant={roleLabels[role].variant}>
               {roleLabels[role].label}
             </Badge>
+            <NotificationBell />
           </div>
         </header>
 
