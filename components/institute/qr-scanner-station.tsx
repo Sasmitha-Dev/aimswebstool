@@ -9,6 +9,7 @@ import {
   CreditCard,
   ImageUp,
   QrCode,
+  RotateCcw,
   Search,
   UserCheck,
 } from "lucide-react";
@@ -76,6 +77,14 @@ export function QrScannerStation({
   const billingMonth = getCurrentBillingMonth();
   const todayDate = new Date().toISOString().slice(0, 10);
   const todayDow = new Date().getDay();
+
+  function handleResetScan() {
+    setStudent(null);
+    setManualToken("");
+    setError(null);
+    setActionMsg(null);
+    lastScanRef.current = { token: "", at: 0 };
+  }
 
   const lookupStudentByToken = useCallback(
     async (token: string, fromCamera = false) => {
@@ -307,6 +316,13 @@ export function QrScannerStation({
           />
           <Button
             variant="outline"
+            onClick={handleResetScan}
+            title="Clear current scan and restart"
+          >
+            <RotateCcw className="h-4 w-4" /> Reset Scan
+          </Button>
+          <Button
+            variant="outline"
             onClick={() => fileInputRef.current?.click()}
           >
             <ImageUp className="h-4 w-4" /> Scan QR Image
@@ -403,6 +419,14 @@ export function QrScannerStation({
                 </div>
                 <Button type="submit" variant="outline" disabled={loading}>
                   {loading ? "..." : "Lookup"}
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={handleResetScan}
+                  title="Reset scanner"
+                >
+                  <RotateCcw className="h-4 w-4" />
                 </Button>
               </form>
             </CardContent>

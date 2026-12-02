@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Bell, BookOpen, Calendar, CreditCard, Plus, QrCode } from "lucide-react";
+import { Bell, BookOpen, Calendar, CreditCard, Plus, QrCode, Trash2 } from "lucide-react";
 import { createClient } from "@/utils/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -36,12 +36,24 @@ interface NoticeRow {
   created_at: string;
 }
 
+interface EnrolledClassItem {
+  enrollmentId: string;
+  classId: string;
+  title: string;
+  subject: string;
+  instituteName: string;
+  teacherName: string;
+  dayOfWeek: number;
+  startTime: string;
+}
+
 export function StudentOverview({
   studentId,
   qrToken,
   enrolledCount,
   instituteCount,
   unpaidCount,
+  enrolledClasses,
   availableClasses,
   reminders,
   notices,
@@ -51,13 +63,29 @@ export function StudentOverview({
   enrolledCount: number;
   instituteCount: number;
   unpaidCount: number;
+  enrolledClasses: EnrolledClassItem[];
   availableClasses: AvailableClass[];
   reminders: ReminderRow[];
   notices: NoticeRow[];
 }) {
   const router = useRouter();
   const [enrollingId, setEnrollingId] = useState<string | null>(null);
+  const [removingId, setRemovingId] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
+
+  async function unenrollFromClass(enrollmentId: string, title: string) {
+    setRemovingId(enrollmentId);
+    setMsg(null);
+    const supabase = createClient();
+    const { error } = await supabase
+      .from("enrollments")
+      .delete()
+      .eq("id", enrollmentId);
+    if (error) setMsg(error.message);
+    else setMsg(`Removed "${title}" from your enrolled classes.`);
+    setRemovingId(null);
+    router.refresh();
+  }
 
   async function enrollInClass(cls: AvailableClass) {
     setEnrollingId(cls.id);
@@ -175,15 +203,68 @@ export function StudentOverview({
       )}
 
       <div className="grid gap-6 lg:grid-cols-12">
-        <Card className="lg:col-span-7">
-          <CardHeader>
-            <CardTitle>Discover & Enroll in Classes</CardTitle>
-            <CardDescription>
-              Join classes from any teacher or institute on AIMS using your
-              single student account
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="divide-y divide-[#E2E8F0]">
+        <div className="space-y-6 lg:col-span-7">
+          <Card>
+            <CardHeader>
+              <CardTitle>My Enrolled Classes ({enrolledClasses.length})</CardTitle>
+              <CardDescription>
+                Manage your active enrollments or remove a class from your
+                profile
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="divide-y divide-[#E2E8F0]">
+              {enrolledClasses.length === 0 ? (
+                <p className="py-6 text-center text-xs text-[#475569]">
+                  You are not enrolled in any classes yet.
+                </p>
+              ) : (
+                enrolledClasses.map((ec) => (
+                  <div
+                    key={ec.enrollmentId}
+                    className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <p className="text-sm font-semibold text-[#0F172A]">
+                          {ec.title}
+                        </p>
+                        <Badge variant="indigo">{ec.instituteName}</Badge>
+                      </div>
+                      <p className="mt-0.5 text-xs text-[#475569]">
+                        {ec.subject} • {ec.teacherName} •{" "}
+                        {getDayName(ec.dayOfWeek)}{" "}
+                        <span className="font-mono-num">
+                          {formatTime12h(ec.startTime)}
+                        </span>
+                      </p>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() =>
+                        unenrollFromClass(ec.enrollmentId, ec.title)
+                      }
+                      disabled={removingId === ec.enrollmentId}
+                      className="text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      {removingId === ec.enrollmentId ? "..." : "Remove"}
+                    </Button>
+                  </div>
+                ))
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Discover & Enroll in Classes</CardTitle>
+              <CardDescription>
+                Join classes from any teacher or institute on AIMS using your
+                single student account
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="divide-y divide-[#E2E8F0]">
             {availableClasses.length === 0 ? (
               <p className="py-6 text-center text-xs text-[#475569]">
                 No new classes available to enroll right now.
@@ -228,6 +309,7 @@ export function StudentOverview({
             )}
           </CardContent>
         </Card>
+        </div>
 
         <Card className="lg:col-span-5">
           <CardHeader>

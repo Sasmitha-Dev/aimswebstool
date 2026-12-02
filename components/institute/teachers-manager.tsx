@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, MessageSquare, UserPlus } from "lucide-react";
+import { Check, MessageSquare, Trash2, UserPlus } from "lucide-react";
 import { createClient } from "@/utils/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -85,6 +85,20 @@ export function TeachersManager({
     router.refresh();
   }
 
+  async function removeTeacher(affiliationId: string, fullName: string) {
+    const supabase = createClient();
+    const { error } = await supabase
+      .from("institute_teachers")
+      .delete()
+      .eq("id", affiliationId);
+    if (error) {
+      setMsg({ type: "err", text: error.message });
+    } else {
+      setMsg({ type: "ok", text: `Removed ${fullName} from institute.` });
+    }
+    router.refresh();
+  }
+
   return (
     <div className="space-y-6">
       <div>
@@ -149,17 +163,28 @@ export function TeachersManager({
                       </p>
                       <p className="text-xs text-[#475569]">{t.email}</p>
                     </div>
-                    {t.status === "pending" ? (
+                    <div className="flex items-center gap-2">
+                      {t.status === "pending" ? (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => approveTeacher(t.id)}
+                        >
+                          <Check className="h-3.5 w-3.5" /> Approve
+                        </Button>
+                      ) : (
+                        <Badge variant="emerald">Active</Badge>
+                      )}
                       <Button
                         size="sm"
-                        variant="outline"
-                        onClick={() => approveTeacher(t.id)}
+                        variant="ghost"
+                        onClick={() => removeTeacher(t.id, t.full_name)}
+                        title="Remove teacher from institute"
+                        className="text-rose-600 hover:bg-rose-50 hover:text-rose-700"
                       >
-                        <Check className="h-3.5 w-3.5" /> Approve
+                        <Trash2 className="h-3.5 w-3.5" />
                       </Button>
-                    ) : (
-                      <Badge variant="emerald">Active</Badge>
-                    )}
+                    </div>
                   </div>
                 ))
               )}

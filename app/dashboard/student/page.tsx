@@ -23,7 +23,9 @@ export default async function StudentDashboardPage() {
       .single(),
     supabase
       .from("enrollments")
-      .select("class_id, institute_id, is_free_card")
+      .select(
+        "id, class_id, institute_id, is_free_card, classes(title, subject, day_of_week, start_time, profiles(full_name)), institutes(name)"
+      )
       .eq("student_id", userId)
       .eq("status", "active"),
     supabase
@@ -85,6 +87,27 @@ export default async function StudentDashboardPage() {
     created_at: n.created_at,
   }));
 
+  const enrolledClasses = (enrollments ?? []).map((e) => {
+    const cls = e.classes as unknown as {
+      title?: string;
+      subject?: string;
+      day_of_week?: number;
+      start_time?: string;
+      profiles?: { full_name?: string } | null;
+    } | null;
+    const inst = e.institutes as { name?: string } | null;
+    return {
+      enrollmentId: e.id,
+      classId: e.class_id,
+      title: cls?.title ?? "Class",
+      subject: cls?.subject ?? "",
+      instituteName: inst?.name ?? "Institute",
+      teacherName: cls?.profiles?.full_name ?? "Teacher",
+      dayOfWeek: cls?.day_of_week ?? 0,
+      startTime: cls?.start_time ?? "08:00:00",
+    };
+  });
+
   return (
     <StudentOverview
       studentId={userId}
@@ -92,6 +115,7 @@ export default async function StudentDashboardPage() {
       enrolledCount={(enrollments ?? []).length}
       instituteCount={instituteCount}
       unpaidCount={unpaidCount}
+      enrolledClasses={enrolledClasses}
       availableClasses={availableClasses}
       reminders={reminders ?? []}
       notices={mappedNotices}

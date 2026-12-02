@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Award, Clock, Save } from "lucide-react";
+import { Award, Clock, Save, Trash2 } from "lucide-react";
 import { createClient } from "@/utils/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -94,6 +94,14 @@ export function TeacherClassesManager({
         free_card_issued_by: !current ? teacherId : null,
       })
       .eq("id", enrollmentId);
+    router.refresh();
+  }
+
+  async function removeClass(classId: string) {
+    const supabase = createClient();
+    const { error } = await supabase.from("classes").delete().eq("id", classId);
+    if (error) setMsg(error.message);
+    else setMsg("Class removed from your profile.");
     router.refresh();
   }
 
@@ -221,6 +229,16 @@ export function TeacherClassesManager({
               <Button type="submit" size="sm" className="w-full" disabled={saving}>
                 <Save className="h-3.5 w-3.5" />
                 {saving ? "Saving..." : "Save Schedule"}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="danger"
+                className="w-full"
+                onClick={() => removeClass(activeClass.id)}
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Remove Class
               </Button>
             </form>
           </CardContent>

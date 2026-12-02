@@ -30,7 +30,7 @@ export default async function InstituteClassesPage() {
       .order("day_of_week", { ascending: true }),
     supabase
       .from("enrollments")
-      .select("class_id")
+      .select("id, class_id, student_id, is_free_card, classes(title), students(qr_code_token, profiles(full_name, email))")
       .eq("institute_id", institute.id)
       .eq("status", "active"),
     supabase
@@ -63,6 +63,21 @@ export default async function InstituteClassesPage() {
       .length,
   }));
 
+  const enrolledStudents = (enrollments ?? []).map((e) => {
+    const stu = e.students as {
+      qr_code_token?: string;
+      profiles?: { full_name?: string; email?: string } | null;
+    } | null;
+    return {
+      enrollmentId: e.id,
+      studentName: stu?.profiles?.full_name ?? "Student",
+      studentEmail: stu?.profiles?.email ?? "",
+      qrToken: stu?.qr_code_token ?? "",
+      classTitle: (e.classes as { title?: string } | null)?.title ?? "Class",
+      isFreeCard: e.is_free_card,
+    };
+  });
+
   const teacherOptions = (affiliations ?? [])
     .map((a) => a.profiles as unknown as { id: string; full_name: string; email: string } | null)
     .filter((t): t is { id: string; full_name: string; email: string } => Boolean(t));
@@ -71,6 +86,7 @@ export default async function InstituteClassesPage() {
     <ClassesManager
       instituteId={institute.id}
       classes={classRows}
+      enrolledStudents={enrolledStudents}
       teachers={teacherOptions}
       classrooms={classrooms ?? []}
     />

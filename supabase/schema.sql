@@ -455,6 +455,10 @@ CREATE POLICY "Institute admins manage teacher affiliations" ON public.institute
   FOR ALL USING (public.is_institute_admin(institute_id))
   WITH CHECK (public.is_institute_admin(institute_id));
 
+DROP POLICY IF EXISTS "Teachers can remove own institute affiliations" ON public.institute_teachers;
+CREATE POLICY "Teachers can remove own institute affiliations" ON public.institute_teachers
+  FOR DELETE USING (teacher_id = auth.uid());
+
 -- CLASSES (Publicly readable for SEO course listings; managed by institute admin or assigned teacher)
 DROP POLICY IF EXISTS "Public can view active classes" ON public.classes;
 CREATE POLICY "Public can view active classes" ON public.classes
@@ -469,6 +473,10 @@ DROP POLICY IF EXISTS "Assigned teachers can update own class details" ON public
 CREATE POLICY "Assigned teachers can update own class details" ON public.classes
   FOR UPDATE USING (teacher_id = auth.uid())
   WITH CHECK (teacher_id = auth.uid());
+
+DROP POLICY IF EXISTS "Assigned teachers can delete own classes" ON public.classes;
+CREATE POLICY "Assigned teachers can delete own classes" ON public.classes
+  FOR DELETE USING (teacher_id = auth.uid());
 
 -- STUDENTS
 DROP POLICY IF EXISTS "Students can view and update own student record" ON public.students;
@@ -493,6 +501,10 @@ CREATE POLICY "Students view own enrollments" ON public.enrollments
 DROP POLICY IF EXISTS "Students can enroll themselves" ON public.enrollments;
 CREATE POLICY "Students can enroll themselves" ON public.enrollments
   FOR INSERT WITH CHECK (student_id = auth.uid() AND public.get_my_role() = 'student');
+
+DROP POLICY IF EXISTS "Students can unenroll themselves" ON public.enrollments;
+CREATE POLICY "Students can unenroll themselves" ON public.enrollments
+  FOR DELETE USING (student_id = auth.uid());
 
 DROP POLICY IF EXISTS "Institute admins manage institute enrollments" ON public.enrollments;
 CREATE POLICY "Institute admins manage institute enrollments" ON public.enrollments

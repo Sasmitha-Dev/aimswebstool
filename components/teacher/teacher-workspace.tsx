@@ -3,7 +3,7 @@
 import React, { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Building2, Calendar, GraduationCap, Plus, Users } from "lucide-react";
+import { Building2, Calendar, GraduationCap, Plus, Trash2, Users } from "lucide-react";
 import { createClient } from "@/utils/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -72,6 +72,16 @@ export function TeacherWorkspace({
     });
     setJoinInstituteId("");
     setJoining(false);
+    router.refresh();
+  }
+
+  async function leaveInstitute(instituteId: string) {
+    const supabase = createClient();
+    await supabase
+      .from("institute_teachers")
+      .delete()
+      .eq("institute_id", instituteId)
+      .eq("teacher_id", teacherId);
     router.refresh();
   }
 
@@ -254,9 +264,19 @@ export function TeacherWorkspace({
                     <span className="text-xs font-medium text-[#0F172A]">
                       {a.name}
                     </span>
-                    <Badge variant={a.status === "active" ? "emerald" : "amber"}>
-                      {a.status}
-                    </Badge>
+                    <div className="flex items-center gap-1.5">
+                      <Badge variant={a.status === "active" ? "emerald" : "amber"}>
+                        {a.status}
+                      </Badge>
+                      <button
+                        type="button"
+                        onClick={() => leaveInstitute(a.id)}
+                        className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
+                        title="Remove institute from profile"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
                   </div>
                 ))
               )}

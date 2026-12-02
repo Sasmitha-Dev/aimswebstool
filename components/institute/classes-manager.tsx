@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, UserPlus } from "lucide-react";
+import { Plus, Trash2, UserPlus } from "lucide-react";
 import { createClient } from "@/utils/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -31,14 +31,25 @@ interface TeacherOption {
   email: string;
 }
 
+interface EnrolledStudentRow {
+  enrollmentId: string;
+  studentName: string;
+  studentEmail: string;
+  qrToken: string;
+  classTitle: string;
+  isFreeCard: boolean;
+}
+
 export function ClassesManager({
   instituteId,
   classes,
+  enrolledStudents,
   teachers,
   classrooms,
 }: {
   instituteId: string;
   classes: ClassRow[];
+  enrolledStudents: EnrolledStudentRow[];
   teachers: TeacherOption[];
   classrooms: Classroom[];
 }) {
@@ -127,6 +138,27 @@ export function ClassesManager({
     setEnrolling(false);
   }
 
+  async function removeClass(classId: string, classTitle: string) {
+    setMsg(null);
+    const supabase = createClient();
+    const { error } = await supabase.from("classes").delete().eq("id", classId);
+    if (error) setMsg({ type: "err", text: error.message });
+    else setMsg({ type: "ok", text: `Removed class "${classTitle}".` });
+    router.refresh();
+  }
+
+  async function removeStudentEnrollment(enrollmentId: string, studentName: string) {
+    setMsg(null);
+    const supabase = createClient();
+    const { error } = await supabase
+      .from("enrollments")
+      .delete()
+      .eq("id", enrollmentId);
+    if (error) setMsg({ type: "err", text: error.message });
+    else setMsg({ type: "ok", text: `Removed ${studentName} from class.` });
+    router.refresh();
+  }
+
   const columns: Column<ClassRow>[] = [
     {
       key: "title",
@@ -179,6 +211,21 @@ export function ClassesManager({
       sortable: true,
       sortValue: (r) => r.enrolled_count,
       render: (r) => <Badge variant="indigo">{r.enrolled_count} students</Badge>,
+    },
+    {
+      key: "actions",
+      header: "",
+      render: (r) => (
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={() => removeClass(r.id, r.title)}
+          className="text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+          title="Remove class"
+        >
+          <Trash2 className="h-3.5 w-3.5" />
+        </Button>
+      ),
     },
   ];
 
@@ -381,6 +428,55 @@ export function ClassesManager({
         }
         emptyMessage="No classes opened yet."
       />
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Enrolled Students ({enrolledStudents.length})</CardTitle>
+          <CardDescription>
+            Manage or remove student enrollments across your institute classes
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="divide-y divide-[#E2E8F0]">
+          {enrolledStudents.length === 0 ? (
+            <p className="py-6 text-center text-xs text-[#475569]">
+              No students enrolled yet.
+            </p>
+          ) : (
+            enrolledStudents.map((s) => (
+              <div
+                key={s.enrollmentId}
+                className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div>
+                  <p className="text-sm font-medium text-[#0F172A]">
+                    {s.studentName}{" "}
+                    <span className="font-mono-num text-xs font-normal text-slate-400">
+                      {s.qrToken}
+                    </span>
+                  </p>
+                  <p className="text-xs text-[#475569]">
+                    {s.studentEmail} • Class: {s.classTitle}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  {s.isFreeCard && <Badge variant="sky">Free Card</Badge>}
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() =>
+                      removeStudentEnrollment(s.enrollmentId, s.studentName)
+                    }
+                    className="text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                    title="Remove student from class"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" /> Remove
+                  </Button>
+                </div>
+              </div>
+            ))
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }
