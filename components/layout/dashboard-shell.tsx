@@ -135,11 +135,11 @@ export function DashboardShell({
       {/* Desktop Sidebar */}
       <aside
         className={cn(
-          "no-print hidden lg:flex flex-col border-r border-[#E2E8F0] bg-white transition-all duration-200",
+          "no-print sticky top-0 hidden h-screen shrink-0 lg:flex flex-col border-r border-[#E2E8F0] bg-white transition-all duration-200",
           collapsed ? "w-[68px]" : "w-64"
         )}
       >
-        <div className="flex h-14 items-center justify-between border-b border-[#E2E8F0] px-4">
+        <div className="flex h-14 shrink-0 items-center justify-between border-b border-[#E2E8F0] px-4">
           <Link href="/" className="flex items-center gap-2.5 overflow-hidden">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
@@ -167,7 +167,7 @@ export function DashboardShell({
           </button>
         </div>
 
-        <nav className="flex-1 space-y-1 p-3">
+        <nav className="flex-1 space-y-1 overflow-y-auto p-3">
           {navItems.map((item) => {
             const Icon = item.icon;
             const active =
@@ -196,7 +196,7 @@ export function DashboardShell({
           })}
         </nav>
 
-        <div className="border-t border-[#E2E8F0] p-3">
+        <div className="shrink-0 border-t border-[#E2E8F0] p-3">
           {collapsed ? (
             <Link
               href="/dashboard/profile"
@@ -287,7 +287,7 @@ export function DashboardShell({
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <nav className="flex-1 space-y-1 p-3">
+            <nav className="flex-1 space-y-1 overflow-y-auto p-3">
               {navItems.map((item) => {
                 const Icon = item.icon;
                 const active = pathname === item.href;
