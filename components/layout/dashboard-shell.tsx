@@ -29,6 +29,7 @@ import { createClient } from "@/utils/supabase/client";
 import { Badge } from "@/components/ui/badge";
 import { CommandPalette, type CommandItem } from "@/components/ui/command-palette";
 import { NotificationBell } from "@/components/layout/notification-bell";
+import { AimsChatter } from "@/components/shared/aims-chatter";
 import { ThemeToggle } from "@/components/theme-provider";
 import { cn } from "@/lib/utils";
 import type { UserRole } from "@/lib/types";
@@ -307,6 +308,7 @@ export function DashboardShell({
         open={cmdOpen}
         onOpenChange={setCmdOpen}
       />
+      <AimsChatter role={role} />
     </div>
   );
 }
