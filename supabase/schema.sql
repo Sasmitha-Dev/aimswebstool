@@ -229,6 +229,21 @@ CREATE TABLE IF NOT EXISTS public.class_reminders (
   UNIQUE (student_id, class_id, reminder_date)
 );
 
+-- Special Events Feed (Institute -> Teachers & Students)
+CREATE TABLE IF NOT EXISTS public.institute_events (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  institute_id UUID NOT NULL REFERENCES public.institutes(id) ON DELETE CASCADE,
+  author_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  content TEXT NOT NULL,
+  event_date DATE,
+  event_time TIME,
+  location TEXT,
+  category TEXT NOT NULL DEFAULT 'Special Event',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 -- 4. INDEXES FOR PERFORMANCE
 CREATE INDEX IF NOT EXISTS idx_institutes_slug ON public.institutes(slug);
 CREATE INDEX IF NOT EXISTS idx_institutes_admin ON public.institutes(admin_id);
@@ -406,6 +421,7 @@ ALTER TABLE public.hall_bookings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.notices ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.monthly_reports ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.class_reminders ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.institute_events ENABLE ROW LEVEL SECURITY;
 
 -- 8. STRICT RLS POLICIES
 
@@ -678,6 +694,22 @@ DROP POLICY IF EXISTS "Students view and mark read own reminders" ON public.clas
 CREATE POLICY "Students view and mark read own reminders" ON public.class_reminders
   FOR ALL USING (student_id = auth.uid())
   WITH CHECK (student_id = auth.uid());
+
+-- INSTITUTE_EVENTS
+DROP POLICY IF EXISTS "Institute admins manage own institute events" ON public.institute_events;
+CREATE POLICY "Institute admins manage own institute events" ON public.institute_events
+  FOR ALL USING (public.is_institute_admin(institute_id))
+  WITH CHECK (public.is_institute_admin(institute_id));
+
+DROP POLICY IF EXISTS "Teachers and students view joined institute events" ON public.institute_events;
+CREATE POLICY "Teachers and students view joined institute events" ON public.institute_events
+  FOR SELECT USING (
+    public.is_institute_teacher(institute_id)
+    OR EXISTS (
+      SELECT 1 FROM public.enrollments e
+      WHERE e.institute_id = institute_events.institute_id AND e.student_id = auth.uid()
+    )
+  );
 
 -- 8.5. TABLE & SCHEMA GRANTS (RLS still enforces strict row-level isolation)
 GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
