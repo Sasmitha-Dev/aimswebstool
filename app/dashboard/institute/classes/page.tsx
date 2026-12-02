@@ -24,7 +24,7 @@ export default async function InstituteClassesPage() {
     supabase
       .from("classes")
       .select(
-        "id, title, subject, monthly_fee, day_of_week, start_time, end_time, profiles(full_name), classrooms(name_or_number)"
+        "id, title, subject, monthly_fee, day_of_week, start_time, end_time, classroom_id, profiles(full_name), classrooms(name_or_number)"
       )
       .eq("institute_id", institute.id)
       .order("day_of_week", { ascending: true }),
@@ -54,6 +54,7 @@ export default async function InstituteClassesPage() {
     day_of_week: c.day_of_week,
     start_time: c.start_time,
     end_time: c.end_time,
+    classroom_id: c.classroom_id,
     teacher_name:
       (c.profiles as { full_name?: string } | null)?.full_name ?? "Teacher",
     hall_name:

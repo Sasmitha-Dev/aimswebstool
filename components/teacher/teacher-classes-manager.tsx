@@ -29,6 +29,8 @@ interface TeacherClassDetail {
   dayOfWeek: number;
   startTime: string;
   endTime: string;
+  classroomId: string | null;
+  classrooms: { id: string; name_or_number: string; max_capacity: number }[];
   students: StudentStatusRow[];
 }
 
@@ -52,6 +54,9 @@ export function TeacherClassesManager({
   const [endTime, setEndTime] = useState(
     activeClass?.endTime.slice(0, 5) ?? "10:30"
   );
+  const [classroomId, setClassroomId] = useState(
+    activeClass?.classroomId ?? ""
+  );
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
 
@@ -62,6 +67,7 @@ export function TeacherClassesManager({
       setDayOfWeek(String(found.dayOfWeek));
       setStartTime(found.startTime.slice(0, 5));
       setEndTime(found.endTime.slice(0, 5));
+      setClassroomId(found.classroomId ?? "");
     }
     setMsg(null);
   }
@@ -70,17 +76,23 @@ export function TeacherClassesManager({
     e.preventDefault();
     if (!activeClass) return;
     setSaving(true);
-    const supabase = createClient();
-    const { error } = await supabase
-      .from("classes")
-      .update({
-        day_of_week: Number(dayOfWeek),
-        start_time: `${startTime}:00`,
-        end_time: `${endTime}:00`,
-      })
-      .eq("id", activeClass.id);
-
-    setMsg(error ? error.message : "Class schedule updated.");
+    const res = await fetch("/api/classes/update", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        classId: activeClass.id,
+        dayOfWeek: Number(dayOfWeek),
+        startTime,
+        endTime,
+        classroomId: classroomId || null,
+      }),
+    });
+    const data = await res.json();
+    setMsg(
+      res.ok
+        ? "Class schedule & hall updated. Notification sent to students, teacher, and institute."
+        : data.error ?? "Failed to update class"
+    );
     setSaving(false);
     router.refresh();
   }
@@ -202,7 +214,7 @@ export function TeacherClassesManager({
             <form onSubmit={saveSchedule} className="space-y-3 border-t border-[#E2E8F0] pt-4">
               <p className="flex items-center gap-1.5 text-xs font-semibold text-[#0F172A]">
                 <Clock className="h-3.5 w-3.5 text-[#4F46E5]" /> Update Class
-                Time
+                Date, Time & Hall
               </p>
               <Select
                 value={dayOfWeek}
@@ -226,9 +238,20 @@ export function TeacherClassesManager({
                   onChange={(e) => setEndTime(e.target.value)}
                 />
               </div>
+              <Select
+                value={classroomId}
+                onChange={(e) => setClassroomId(e.target.value)}
+              >
+                <option value="">Hall TBA</option>
+                {activeClass.classrooms.map((h) => (
+                  <option key={h.id} value={h.id}>
+                    {h.name_or_number} (Cap {h.max_capacity})
+                  </option>
+                ))}
+              </Select>
               <Button type="submit" size="sm" className="w-full" disabled={saving}>
                 <Save className="h-3.5 w-3.5" />
-                {saving ? "Saving..." : "Save Schedule"}
+                {saving ? "Saving..." : "Save & Notify All"}
               </Button>
               <Button
                 type="button"

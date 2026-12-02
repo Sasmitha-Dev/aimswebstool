@@ -60,14 +60,23 @@ export async function GET() {
         }
       }
     } else if (role === "teacher") {
+      const { data: myClasses } = await supabase
+        .from("classes")
+        .select("id")
+        .eq("teacher_id", user.id);
+      const myClassIds = (myClasses ?? []).map((c) => c.id);
+
       const { data: notices } = await supabase
         .from("notices")
-        .select("id, sender_id, title, content, target_audience, created_at, institutes(name)")
-        .eq("sender_id", user.id)
+        .select("id, sender_id, class_id, title, content, target_audience, created_at, institutes(name)")
         .order("created_at", { ascending: false })
-        .limit(12);
+        .limit(20);
 
       for (const n of notices ?? []) {
+        const isMine = n.sender_id === user.id;
+        const isMyClassUpdate = n.class_id && myClassIds.includes(n.class_id);
+        if (!isMine && !isMyClassUpdate && n.target_audience !== "all") continue;
+
         const inst =
           (n.institutes as { name?: string } | null)?.name ?? "Institute";
         items.push({
@@ -76,10 +85,10 @@ export async function GET() {
           title: n.title,
           content: n.content,
           meta: `${inst} • ${
-            n.target_audience === "institute" ? "To Admin" : "To Class"
+            n.target_audience === "institute" ? "To Admin" : "Class Update / Notice"
           }`,
           createdAt: n.created_at,
-          canDelete: true,
+          canDelete: isMine,
         });
       }
     } else {

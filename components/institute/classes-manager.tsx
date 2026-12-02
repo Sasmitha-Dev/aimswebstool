@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, Trash2, UserPlus } from "lucide-react";
+import { Check, Pencil, Plus, Trash2, UserPlus, X } from "lucide-react";
 import { createClient } from "@/utils/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -20,6 +20,7 @@ interface ClassRow {
   day_of_week: number;
   start_time: string;
   end_time: string;
+  classroom_id: string | null;
   teacher_name: string;
   hall_name: string;
   enrolled_count: number;
@@ -69,6 +70,15 @@ export function ClassesManager({
   const [enrollClassId, setEnrollClassId] = useState(classes[0]?.id ?? "");
   const [studentIdentifier, setStudentIdentifier] = useState("");
   const [enrolling, setEnrolling] = useState(false);
+
+  // Edit class schedule & hall state
+  const [editingClass, setEditingClass] = useState<ClassRow | null>(null);
+  const [editDay, setEditDay] = useState("6");
+  const [editStart, setEditStart] = useState("08:30");
+  const [editEnd, setEditEnd] = useState("10:30");
+  const [editHallId, setEditHallId] = useState("");
+  const [savingEdit, setSavingEdit] = useState(false);
+
   const [msg, setMsg] = useState<{ type: "ok" | "err"; text: string } | null>(
     null
   );
@@ -160,6 +170,46 @@ export function ClassesManager({
     router.refresh();
   }
 
+  function startEditClass(cls: ClassRow) {
+    setEditingClass(cls);
+    setEditDay(String(cls.day_of_week));
+    setEditStart(cls.start_time.slice(0, 5));
+    setEditEnd(cls.end_time.slice(0, 5));
+    setEditHallId(cls.classroom_id ?? "");
+    setMsg(null);
+  }
+
+  async function handleSaveClassSchedule(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingClass) return;
+    setSavingEdit(true);
+    setMsg(null);
+
+    const res = await fetch("/api/classes/update", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        classId: editingClass.id,
+        dayOfWeek: Number(editDay),
+        startTime: editStart,
+        endTime: editEnd,
+        classroomId: editHallId || null,
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setMsg({ type: "err", text: data.error ?? "Failed to update class" });
+    } else {
+      setMsg({
+        type: "ok",
+        text: `Updated "${editingClass.title}" and notified students, teacher, and institute.`,
+      });
+      setEditingClass(null);
+      router.refresh();
+    }
+    setSavingEdit(false);
+  }
+
   const columns: Column<ClassRow>[] = [
     {
       key: "title",
@@ -219,15 +269,25 @@ export function ClassesManager({
       key: "actions",
       header: "",
       render: (r) => (
-        <Button
-          size="sm"
-          variant="ghost"
-          onClick={() => removeClass(r.id, r.title)}
-          className="text-rose-600 hover:bg-rose-50 hover:text-rose-700"
-          title="Remove class"
-        >
-          <Trash2 className="h-3.5 w-3.5" />
-        </Button>
+        <div className="flex items-center gap-1">
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => startEditClass(r)}
+            title="Edit day, time, or hall"
+          >
+            <Pencil className="h-3.5 w-3.5" />
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => removeClass(r.id, r.title)}
+            className="text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+            title="Remove class"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+          </Button>
+        </div>
       ),
     },
   ];
@@ -419,6 +479,91 @@ export function ClassesManager({
           </CardContent>
         </Card>
       </div>
+
+      {editingClass && (
+        <Card className="aims-panel-in border-indigo-200">
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <div>
+                <CardTitle>Edit Schedule & Hall: {editingClass.title}</CardTitle>
+                <CardDescription>
+                  Saving will automatically notify enrolled students, the
+                  teacher, and the institute.
+                </CardDescription>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingClass(null)}
+                className="rounded p-1 text-slate-400 hover:bg-slate-100 cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <form
+              onSubmit={handleSaveClassSchedule}
+              className="grid gap-3 sm:grid-cols-5 items-end"
+            >
+              <div>
+                <label className="mb-1 block text-xs font-medium">Day</label>
+                <Select
+                  value={editDay}
+                  onChange={(e) => setEditDay(e.target.value)}
+                >
+                  {[0, 1, 2, 3, 4, 5, 6].map((d) => (
+                    <option key={d} value={d}>
+                      {getDayName(d)}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium">
+                  Start Time
+                </label>
+                <Input
+                  type="time"
+                  value={editStart}
+                  onChange={(e) => setEditStart(e.target.value)}
+                  required
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium">
+                  End Time
+                </label>
+                <Input
+                  type="time"
+                  value={editEnd}
+                  onChange={(e) => setEditEnd(e.target.value)}
+                  required
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium">
+                  Classroom / Hall
+                </label>
+                <Select
+                  value={editHallId}
+                  onChange={(e) => setEditHallId(e.target.value)}
+                >
+                  <option value="">Hall TBA</option>
+                  {classrooms.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name_or_number} (Cap {c.max_capacity})
+                    </option>
+                  ))}
+                </Select>
+              </div>
+              <Button type="submit" disabled={savingEdit}>
+                <Check className="h-4 w-4" />
+                {savingEdit ? "Saving..." : "Save & Notify"}
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+      )}
 
       <DataTable
         data={classes}

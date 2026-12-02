@@ -10,14 +10,15 @@ export default async function TeacherClassesPage() {
 
   const { data: classes } = await supabase
     .from("classes")
-    .select("id, title, subject, monthly_fee, day_of_week, start_time, end_time, institutes(name)")
+    .select("id, institute_id, classroom_id, title, subject, monthly_fee, day_of_week, start_time, end_time, institutes(name)")
     .eq("teacher_id", userId)
     .eq("is_active", true)
     .order("title");
 
   const classIds = (classes ?? []).map((c) => c.id);
+  const instIds = Array.from(new Set((classes ?? []).map((c) => c.institute_id)));
 
-  const [{ data: enrollments }, { data: payments }, { data: attendance }] =
+  const [{ data: enrollments }, { data: payments }, { data: attendance }, { data: classrooms }] =
     classIds.length > 0
       ? await Promise.all([
           supabase
@@ -34,11 +35,24 @@ export default async function TeacherClassesPage() {
             .from("attendance")
             .select("class_id, student_id")
             .in("class_id", classIds),
+          supabase
+            .from("classrooms")
+            .select("id, institute_id, name_or_number, max_capacity")
+            .in("institute_id", instIds)
+            .eq("is_active", true)
+            .order("name_or_number"),
         ])
-      : [{ data: [] }, { data: [] }, { data: [] }];
+      : [{ data: [] }, { data: [] }, { data: [] }, { data: [] }];
 
   const detailedClasses = (classes ?? []).map((cls) => {
     const clsEnrollments = (enrollments ?? []).filter((e) => e.class_id === cls.id);
+    const instHalls = (classrooms ?? [])
+      .filter((h) => h.institute_id === cls.institute_id)
+      .map((h) => ({
+        id: h.id,
+        name_or_number: h.name_or_number,
+        max_capacity: h.max_capacity,
+      }));
     return {
       id: cls.id,
       title: cls.title,
@@ -49,6 +63,8 @@ export default async function TeacherClassesPage() {
       dayOfWeek: cls.day_of_week,
       startTime: cls.start_time,
       endTime: cls.end_time,
+      classroomId: cls.classroom_id,
+      classrooms: instHalls,
       students: clsEnrollments.map((en) => {
         const stu = en.students as {
           id?: string;
