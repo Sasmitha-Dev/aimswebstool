@@ -86,7 +86,7 @@ export default function LoginPage() {
             Sign in to your portal
           </h1>
           <p className="mt-1 text-xs text-[#475569]">
-            Access your Institute Admin, Teacher, or Student workspace.
+            Access your Institute, Teacher, or Student workspace.
           </p>
 
           {error && (

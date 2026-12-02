@@ -135,7 +135,7 @@ export async function POST(req: Request) {
       .eq("id", user.id)
       .single();
 
-    const actorName = actorProfile?.full_name ?? (isAdmin ? "Institute Admin" : "Teacher");
+    const actorName = actorProfile?.full_name ?? (isAdmin ? "Institute" : "Teacher");
     const instName =
       (existing.institutes as { name?: string } | null)?.name ?? "Institute";
 

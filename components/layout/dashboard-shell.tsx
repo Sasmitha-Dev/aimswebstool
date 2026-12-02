@@ -85,7 +85,7 @@ const navByRole: Record<UserRole, NavLinkItem[]> = {
 
 const roleLabels: Record<UserRole, { label: string; variant: "indigo" | "emerald" | "sky" | "amber" }> = {
   golden_admin: { label: "Golden Portal", variant: "amber" },
-  institute_admin: { label: "Institute Admin", variant: "indigo" },
+  institute_admin: { label: "Institute", variant: "indigo" },
   teacher: { label: "Teacher", variant: "emerald" },
   student: { label: "Student", variant: "sky" },
 };

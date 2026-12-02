@@ -185,7 +185,7 @@ function RegisterForm() {
           >
             <option value="student">Student (Get QR Pass & Enroll)</option>
             <option value="teacher">Teacher / Lecturer</option>
-            <option value="institute_admin">Academic Institute Admin</option>
+            <option value="institute_admin">Academic Institute</option>
           </Select>
         </div>
 

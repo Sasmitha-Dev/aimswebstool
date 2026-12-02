@@ -71,7 +71,7 @@ export default async function InstitutesDirectoryPage() {
               No institutes published yet
             </h2>
             <p className="mt-1 text-sm text-[#475569]">
-              Once an Institute Admin registers their academy, it will appear
+              Once an Institute registers their academy, it will appear
               here automatically for student discovery.
             </p>
             <Link

@@ -79,7 +79,7 @@ export function NoticesManager({
       setMsg(
         audience === "class_students"
           ? "Notice dispatched to class students."
-          : "Special note sent to Institute Admin."
+          : "Special note sent to Institute."
       );
       setTitle("");
       setContent("");
@@ -109,7 +109,7 @@ export function NoticesManager({
         </h1>
         <p className="text-xs text-[#475569]">
           Broadcast announcements to your students or send special operational
-          notes directly to Institute Admins.
+          notes directly to Institutes.
         </p>
       </div>
 
@@ -143,7 +143,7 @@ export function NoticesManager({
                 >
                   <option value="class_students">Class Students Notice</option>
                   <option value="institute">
-                    Special Note to Institute Admin
+                    Special Note to Institute
                   </option>
                 </Select>
               </div>

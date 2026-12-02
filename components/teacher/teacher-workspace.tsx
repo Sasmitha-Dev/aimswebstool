@@ -216,7 +216,7 @@ export function TeacherWorkspace({
             {filteredClasses.length === 0 ? (
               <p className="py-8 text-center text-xs text-[#475569]">
                 No classes assigned yet. Request affiliation with an institute
-                or ask your institute admin to assign you to a class.
+                or ask your institute to assign you to a class.
               </p>
             ) : (
               filteredClasses.map((cls) => {

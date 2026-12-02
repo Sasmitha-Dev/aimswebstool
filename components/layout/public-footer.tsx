@@ -35,7 +35,7 @@ export function PublicFooter() {
               Portals
             </h4>
             <ul className="mt-3 space-y-2 text-xs text-[#475569]">
-              <li><Link href="/login" className="hover:text-[#0F172A]">Institute Admin Portal</Link></li>
+              <li><Link href="/login" className="hover:text-[#0F172A]">Institute Portal</Link></li>
               <li><Link href="/login" className="hover:text-[#0F172A]">Teacher Workspace</Link></li>
               <li><Link href="/login" className="hover:text-[#0F172A]">Student QR Portal</Link></li>
             </ul>
